@@ -17,7 +17,7 @@ FLOORS_DIR = ROOT / "floors"
 DEMOS_DIR = ROOT / "docs" / "demos"
 INDEX_FILE = FLOORS_DIR / "INDEX.md"
 OUT_FILE = ROOT / "docs" / "floors-data.json"
-PROTOTYPE_2D_FLOORS = {11, 49}
+PROTOTYPE_2D_FLOORS = {11}
 
 ROW_RE = re.compile(
     r"^\|\s*(\d{3})\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*([\d.]+)\s*km\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|$"
@@ -166,7 +166,19 @@ def enrich_from_floor_dirs(floors: dict[int, dict]) -> None:
             rec["demo_kind"] = kind
 
             subpages: list[str] = []
-            for extra in ("boss.html", "3d.html", "board.html", "showcase.html", "blockout.html", "gallery/index.html"):
+            for extra in (
+                "boss.html",
+                "3d.html",
+                "board.html",
+                "showcase.html",
+                "blockout.html",
+                "labyrinth.html",
+                "classic.html",
+                "map.html",
+                "gallery/index.html",
+                "mobile/index.html",
+                "world/index.html",
+            ):
                 if (demo_dir / extra).is_file():
                     subpages.append(extra.replace("index.html", ""))
             rec["demo_subpages"] = subpages

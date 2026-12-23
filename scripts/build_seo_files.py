@@ -37,7 +37,7 @@ TRAILER_URL = f"{BASE_URL}/media/sao-100-floors-trailer.mp4"
 DEMOS_DIR = DOCS / "demos"
 SHARED_DIR = DOCS / "shared"
 
-PROTOTYPE_2D_FLOORS = {11, 49}
+PROTOTYPE_2D_FLOORS = {11}
 EXCLUDED_HTML_RELS = {
     "404.html",
     "demos/floor-041/blockout.html",
@@ -381,7 +381,7 @@ def build_sitemap(today: str, lb_meta: dict | None = None) -> int:
                 continue
             if html_file.name == "index.html" and html_file.parent.parent == DEMOS_DIR:
                 prio = "0.85"
-            elif html_file.name in ("boss.html", "3d.html", "showcase.html"):
+            elif html_file.name in ("boss.html", "3d.html", "showcase.html", "labyrinth.html", "map.html"):
                 prio = "0.80"
             else:
                 prio = "0.70"
