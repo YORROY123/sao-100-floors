@@ -22,7 +22,7 @@ OG_IMAGE = f"{BASE_URL}/og-image.jpg"
 TITLE_OVERRIDES = {
     "demos/floor-030/index.html": "第 30 層：聽雨驛特里鐘與三十雨鐘（3D 實機世界）| SAO 100 Floors",
     "demos/floor-030/boss.html": "第 30 層 Boss 3D 實機試玩：三十雨鐘守衛 | SAO 100 Floors",
-    "demos/floor-049/index.html": "第 49 層：邁延山丘與暗夜交易道（第一人稱 3D 實機）| SAO 100 Floors",
+    "demos/floor-049/index.html": "第 49 層：邁延山丘與暗夜交易道（第三人稱 3D 實機）| SAO 100 Floors",
 }
 
 SHARED_META = {
@@ -61,7 +61,10 @@ SHARED_META = {
 }
 
 SKIP_RELS = {
+    "demos/floor-024/rival-review.html",
+    "demos/floor-024/xi-review.html",
     "demos/floor-041/blockout.html",
+    "demos/floor-074/world/tools/bake-impostors.html",
     "shared/aincrad-hud/tests/harness.html",
     "shared/models/index.html",
     "shared/sky/regress/index.html",
@@ -105,7 +108,17 @@ def build_meta_for_page(rel_posix: str, current_title: str, floors_map: dict[int
 
     if sub == "boss.html":
         desc = f"SAO 100 Floors 第 {floor_num} 層「{name_zh}」守層 Boss 3D 實機決戰廳（層主：{keeper}）：無魔法冷兵器對決、劍技軌跡與階段轉換機制。"
-    elif sub in ("3d.html", "showcase.html", "blockout.html", "board.html", "gallery/index.html"):
+    elif sub in (
+        "3d.html",
+        "showcase.html",
+        "blockout.html",
+        "board.html",
+        "labyrinth.html",
+        "classic.html",
+        "map.html",
+        "gallery/index.html",
+        "mobile/index.html",
+    ):
         desc = f"SAO 100 Floors 第 {floor_num} 層「{name_zh}」互動體驗分頁（層主：{keeper}）——{biome}。"
     else:
         desc = f"SAO 100 Floors 第 {floor_num} 層「{name_zh}」瀏覽器實機世界（層主：{keeper}）：{biome}。免安裝點擊即玩。"

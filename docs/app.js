@@ -273,14 +273,20 @@ const FLOOR_DEMOS = {
   8:  { zh: '🌬️ Link Start · 進入第 8 層風車高台／雲海崖 3D 世界', en: '🌬️ Link Start · Explore Floor 008 Windmill Plateau 3D', ja: '🌬️ Link Start · 第8層 風車高台／雲海崖 3Dワールド' },
   10: { zh: '🎋 Link Start · 進入第 10 層和風竹林 3D 實機', en: '🎋 Link Start · Play Floor 010 Bamboo Forest 3D', ja: '🎋 Link Start · 第10層 和風竹林 3D実機' },
   11: { zh: '🌉 Link Start · 試玩第 11 層載重吊橋互動 Demo', en: '🌉 Link Start · Play Floor 011 Suspension Bridge Demo', ja: '🌉 Link Start · 第11層 荷重吊橋 2Dデモ' },
-  15: { zh: '🌊 Link Start · 進入第 15 層 3D 完整世界', en: '🌊 Link Start · Play 3D Floor 015 World', ja: '🌊 Link Start · 第15層 潮汐塩峡 3Dワールド', enQuery: '?lang=en', jaQuery: '?lang=ja' },
+  15: { zh: '🌊 Link Start · 進入第 15 層 3D 完整世界', en: '🌊 Link Start · Play 3D Floor 015 World', ja: '🌊 Link Start · 第15層 潮汐塩峡 3Dワールド', enQuery: '?lang=en', jaQuery: '?lang=en' },
   16: { zh: '🌿 Link Start · 進入第 16 層濕木雨林與鱷魚王 3D 世界', en: '🌿 Link Start · Play Floor 016 Wetwood & Crocodile King 3D', ja: '🌿 Link Start · 第16層 湿木雨林とワニ王 3Dワールド', enQuery: '?lang=en', jaQuery: '?lang=en' },
-  20: { zh: '☀️ Link Start · 試玩第 20 層太陽平原 3D／2D Demo', en: '☀️ Link Start · Play Floor 020 Sunlit Plains Demo', ja: '☀️ Link Start · 第20層 太陽平原 3D／2Dデモ' },
+  20: {
+    entry: '3d.html',
+    zh: '☀️ Link Start · 進入第 20 層太陽平原 3D 世界',
+    en: '☀️ Link Start · Play Floor 020 Sunlit Plains 3D',
+    ja: '☀️ Link Start · 第20層 太陽平原 3Dワールド',
+    secondary: { entry: '', zh: '☀️ 第 20 層 2D 機制原型入口', en: '☀️ Floor 020 2D Prototype', ja: '☀️ 第20層 2D 原型入口' }
+  },
   24: { zh: '⛵ Link Start · 進入第 24 層帕納雷澤與決鬥小島 3D 世界', en: '⛵ Link Start · Play Floor 024 Panareze & Duel Island 3D', ja: '⛵ Link Start · 第24層 パナレーゼ＆決闘小島 3Dワールド' },
   27: { zh: '🐉 Link Start · 進入第 27 層龍眠溪谷真 3D 版', en: '🐉 Link Start · Play Floor 027 Dragon-Sleep 3D', ja: '🐉 Link Start · 第27層 龍眠渓谷 真3D版' },
   28: { zh: '🐺 Link Start · 試玩第 28 層狼之原 3D 嗅跡原型', en: '🐺 Link Start · Play Floor 028 Wolf Plains 3D', ja: '🐺 Link Start · 第28層 狼之原 3D原型' },
   30: { zh: '☔ Link Start · 進入第 30 層 3D 完整世界', en: '☔ Link Start · Play 3D Floor 030 World', ja: '☔ Link Start · 第30層 三十雨鐘 3Dワールド', enQuery: '?lang=en', jaQuery: '?lang=en' },
-  31: { zh: '🏰 Link Start · 檢視第 31 層灰石鎮與雙徽要塞 3D 地圖', en: '🏰 Link Start · Explore Floor 031 Greystone 3D Map', ja: '🏰 Link Start · 第31層 灰石鎮＆双徽要塞 3Dマップ' },
+  31: { zh: '🏰 Link Start · 進入第 31 層灰石鎮與雙徽要塞 3D 世界', en: '🏰 Link Start · Explore Floor 031 Greystone 3D World', ja: '🏰 Link Start · 第31層 灰石鎮＆双徽要塞 3Dワールド' },
   32: { zh: '🌄 Link Start · 試玩第 32 層藏風谷晨市探索機制原型', en: '🌄 Link Start · Play Floor 032 Morning Market Exploration Prototype', ja: '🌄 Link Start · 第32層 蔵風谷 朝市3D原型', enQuery: '?lang=en', jaQuery: '?lang=en' },
   34: { zh: '🏹 Link Start · 進入第 34 層哨站鎮 3D 世界', en: '🏹 Link Start · Explore Floor 034 Outpost Town 3D', ja: '🏹 Link Start · 第34層 哨站タウン 3D' },
   40: { zh: '⛓️ Link Start · 進入第 40 層監獄都市 3D 試作', en: '⛓️ Link Start · Explore Floor 040 Jaileum 3D', ja: '⛓️ Link Start · 第40層 監獄都市 3D試作' },
@@ -292,20 +298,35 @@ const FLOOR_DEMOS = {
   49: { zh: '🏮 Link Start · 進入第 49 層暗夜交易道第三人稱 3D 世界', en: '🏮 Link Start · Play Floor 049 The Duskway 3D World', ja: '🏮 Link Start · 第49層 暗夜交易道 3Dワールド' },
   55: { zh: '🛡️ Link Start · 進入第 55 層格朗札姆 3D 世界', en: '🛡️ Link Start · Explore Floor 055 Grandzam 3D', ja: '🛡️ Link Start · 第55層 鋼鉄の街グランザム 3D' },
   56: { zh: '🪨 Link Start · 進入第 56 層帕尼村 3D 世界', en: '🪨 Link Start · Explore Floor 056 Pani Village 3D', ja: '🪨 Link Start · 第56層 パニ村 3Dワールド' },
-  58: { zh: '🌫️ Link Start · 進入第 58 層琉璃汐城 3D 原型', en: '🌫️ Link Start · Explore Floor 58 Glass-Tide Citadel 3D', ja: '🌫️ Link Start · 第58層 瑠璃汐城 3D原型' },
+  58: { zh: '🌫️ Link Start · 進入第 58 層琉璃汐城 3D 原型', en: '🌫️ Link Start · Explore Floor 058 Glass-Tide Citadel 3D', ja: '🌫️ Link Start · 第58層 瑠璃汐城 3D原型' },
   59: { zh: '🌬️ Link Start · 進入第 59 層丹納克與風之高原 3D 世界', en: '🌬️ Link Start · Explore Floor 059 Danac 3D World', ja: '🌬️ Link Start · 第59層 ダナク風の高原 3D' },
   60: { zh: '🧱 Link Start · 試玩第 60 層築夢之城 3D 建造原型', en: '🧱 Link Start · Play Floor 060 Dreamwright City 3D', ja: '🧱 Link Start · 第60層 築夢之城 3D原型' },
   61: { zh: '🏯 Link Start · 瀏覽第 61 層賽爾姆堡 3D 白模', en: '🏯 Link Start · Explore Floor 061 Selmburg 3D White-Box', ja: '🏯 Link Start · 第61層 セルムブルグ 3Dホワイトボックス' },
-  68: { zh: '🔔 Link Start · 試玩第 68 層鐸瓦倫雙鐘開橋 3D 原型', en: '🔔 Link Start · Floor 068 Dolvarren Twin Bells 3D Prototype', ja: '🔔 Link Start · 第68層 双鐘開橋 3D原型', zhQuery: '?intro=1', enQuery: '?intro=1&lang=en', jaQuery: '?intro=1&lang=ja' },
+  68: { zh: '🔔 Link Start · 試玩第 68 層鐸瓦倫雙鐘開橋 3D 原型', en: '🔔 Link Start · Floor 068 Dolvarren Twin Bells 3D Prototype', ja: '🔔 Link Start · 第68層 双鐘開橋 3D原型', zhQuery: '?intro=1', enQuery: '?intro=1&lang=en', jaQuery: '?intro=1&lang=en' },
   73: { zh: '📚 Link Start · 試玩第 73 層回聲書塔 3D 原型', en: '📚 Link Start · Play Floor 073 Spire of Echoes 3D Prototype', ja: '📚 Link Start · 第73層 回声書塔 3Dプロトタイプ' },
-  74: { zh: '🗝️ Link Start · 進入第 74 層卡姆戴特 3D 原型／完整世界', en: '🗝️ Link Start · Explore Floor 074 Kamdet 3D Prototype & World', ja: '🗝️ Link Start · 第74層 カムデット 3D原型＆ワールド', enQuery: '?lang=en', jaQuery: '?lang=en' },
+  74: {
+    entry: 'world/',
+    zh: '🗝️ Link Start · 進入第 74 層卡姆戴特 3D 完整世界',
+    en: '🗝️ Link Start · Explore Floor 074 Kamdet 3D World',
+    ja: '🗝️ Link Start · 第74層 カムデット 3D完全ワールド',
+    enQuery: '?lang=en',
+    jaQuery: '?lang=en',
+    secondary: {
+      entry: '',
+      zh: '🏠 第 74 層補給街與旅舍原型',
+      en: '🏠 Floor 074 Inn Prototype',
+      ja: '🏠 第74層 宿屋原型',
+      enQuery: '?lang=en',
+      jaQuery: '?lang=en'
+    }
+  },
   76: { zh: '⚡ Link Start · 進入第 76 層弧光之層 3D 世界', en: '⚡ Link Start · Explore Floor 076 Arcturia 3D', ja: '⚡ Link Start · 第76層 アークトゥリア 3D' },
   80: { zh: '☁️ Link Start · 進入第 80 層雲層穿破點 3D 世界', en: '☁️ Link Start · Explore Floor 080 Cloudbreak 3D', ja: '☁️ Link Start · 第80層 雲層突破点 3D' },
   84: { zh: '⭐ Link Start · 進入第 84 層星穹鋼鐵之城 3D 世界', en: '⭐ Link Start · Play 3D Floor 084 World', ja: '⭐ Link Start · 第84層 星穹鋼鉄之城 3D RPG' },
   85: { zh: '💧 Link Start · 進入第 85 層尼德拉特與清流石窟 3D 試玩', en: '💧 Link Start · Play Floor 085 Nidrat & Clearflow Grotto 3D', ja: '💧 Link Start · 第85層 ニドラト＆清流石窟 3Dデモ' },
   87: { zh: '🏛️ Link Start · 漫遊第 87 層銀蝕大地與摺鋼聖殿 3D 場景展示', en: '🏛️ Link Start · Walk Floor 087 Silverscour 3D Showcase', ja: '🏛️ Link Start · 第87層 銀蝕大地＆摺鋼聖殿 3D展示', enQuery: '?lang=en', jaQuery: '?lang=en' },
   90: { zh: '🕰️ Link Start · 進入第 90 層蒼穹迴廊 3D 實機世界', en: '🕰️ Link Start · Explore Floor 090 Celestial Corridor 3D World', ja: '🕰️ Link Start · 第90層 蒼穹回廊 3Dワールド' },
-  93: { zh: '🌸 Link Start · 挑戰第 93 層眠櫻庭守層戰 3D 機制原型', en: '🌸 Link Start · Play Floor 093 Sakura Court 3D Boss Prototype', ja: '🌸 Link Start · 第93層 眠桜庭ボス戦 3Dプロトタイプ' }
+  93: { zh: '🌸 Link Start · 進入第 93 層未曉櫻庭與守誓騎士城 3D 試玩', en: '🌸 Link Start · Play Floor 093 Sakura Court 3D World', ja: '🌸 Link Start · 第93層 未暁桜庭＆守誓騎士城 3Dワールド', enQuery: '?lang=en', jaQuery: '?lang=en' }
 };
 
 function getDemoQuery(demo) {
@@ -313,6 +334,12 @@ function getDemoQuery(demo) {
   if (LANG === 'en') return demo.enQuery || '';
   if (LANG === 'ja') return demo.jaQuery || demo.enQuery || '';
   return demo.zhQuery || '';
+}
+
+function getDemoHref(demo, pad) {
+  const entry = demo?.entry || '';
+  const query = getDemoQuery(demo);
+  return `${BASE}/demos/floor-${pad}/${entry}${query}`;
 }
 
 function selectFloor(f, scrollToAtlas = false) {
@@ -346,9 +373,12 @@ function selectFloor(f, scrollToAtlas = false) {
   const actions = [];
   const demo = FLOOR_DEMOS[f.floor];
   if (demo) {
-    const query = getDemoQuery(demo);
     const label = demo[LANG] || demo.zh;
-    actions.push(`<a class="btn-ivory" href="${BASE}/demos/floor-${pad}/${query}">${label}</a>`);
+    actions.push(`<a class="btn-ivory" href="${getDemoHref(demo, pad)}">${label}</a>`);
+    if (demo.secondary) {
+      const secLabel = demo.secondary[LANG] || demo.secondary.zh;
+      actions.push(`<a class="btn-brass" href="${getDemoHref(demo.secondary, pad)}">${secLabel}</a>`);
+    }
   } else if (f.has_demo) {
     const fallbackLabel =
       LANG === 'en'
@@ -447,14 +477,17 @@ document.getElementById('atlas-search')?.addEventListener('input', e => {
 document.querySelectorAll('[data-random-demo]').forEach(btn => {
   btn.addEventListener('click', () => {
     const mode = btn.dataset.randomDemo;
-    const pool = Object.keys(FLOOR_DEMOS).map(Number).filter(n => n !== 11);
+    const poolSet = new Set(Object.keys(FLOOR_DEMOS).map(Number).filter(n => n !== 11));
+    allFloors.forEach(f => {
+      if (f.has_demo && f.demo_kind !== '2d') poolSet.add(f.floor);
+    });
+    const pool = [...poolSet];
     const pick = pool[Math.floor(Math.random() * pool.length)] || 1;
     const pad = String(pick).padStart(3, '0');
     const demo = FLOOR_DEMOS[pick];
-    const query = getDemoQuery(demo);
     playSaoChime('confirm');
     if (mode === 'launch') {
-      location.href = `${BASE}/demos/floor-${pad}/${query}`;
+      location.href = getDemoHref(demo, pad);
       return;
     }
     const target = allFloors.find(f => f.floor === pick);

@@ -40,7 +40,10 @@ SHARED_DIR = DOCS / "shared"
 PROTOTYPE_2D_FLOORS = {11}
 EXCLUDED_HTML_RELS = {
     "404.html",
+    "demos/floor-024/rival-review.html",
+    "demos/floor-024/xi-review.html",
     "demos/floor-041/blockout.html",
+    "demos/floor-074/world/tools/bake-impostors.html",
     "shared/aincrad-hud/tests/harness.html",
     "shared/sky/regress/index.html",
 }
@@ -168,6 +171,17 @@ def rel_to_url_path(rel_posix: str) -> str:
     if rel_posix.endswith("/index.html"):
         return "/" + rel_posix[: -len("index.html")]
     return "/" + rel_posix
+
+
+def primary_demo_rel(floor_num: int, subpages: list[str] | None = None) -> str:
+    """Return the canonical primary playable demo path relative to docs/."""
+    pad = f"{floor_num:03d}"
+    subs = subpages or []
+    if floor_num == 20 and ("3d.html" in subs or (DEMOS_DIR / f"floor-{pad}" / "3d.html").is_file()):
+        return f"demos/floor-{pad}/3d.html"
+    if floor_num == 74 and ("world/" in subs or (DEMOS_DIR / f"floor-{pad}" / "world" / "index.html").is_file()):
+        return f"demos/floor-{pad}/world/"
+    return f"demos/floor-{pad}/"
 
 
 def load_json_optional(path: Path) -> dict | list | None:
@@ -344,6 +358,8 @@ def build_sitemap(today: str, lb_meta: dict | None = None) -> int:
             add_url(f"{BASE_URL}{url_path}", git_lastmod(Path("docs") / file_rel, today), freq, prio, hreflang=True, media=has_media)
 
     # Shared showcase, asset catalog, creature library & weather lab pages
+    # (Experimental RFC-0011 shared/shell/ and standalone creature-library/preview.html
+    # are intentionally omitted from the public SEO sitemap.)
     shared_pages = [
         ("shared/models/index.html", "0.85", "weekly"),
         ("creature-library/index.html", "0.85", "weekly"),
@@ -379,9 +395,15 @@ def build_sitemap(today: str, lb_meta: dict | None = None) -> int:
             rel_posix = html_file.relative_to(DOCS).as_posix()
             if rel_posix in EXCLUDED_HTML_RELS or "/tests/" in rel_posix:
                 continue
-            if html_file.name == "index.html" and html_file.parent.parent == DEMOS_DIR:
+            if (
+                (html_file.name == "index.html" and html_file.parent.parent == DEMOS_DIR)
+                or rel_posix == "demos/floor-074/world/index.html"
+            ):
                 prio = "0.85"
-            elif html_file.name in ("boss.html", "3d.html", "showcase.html", "labyrinth.html", "map.html"):
+            elif (
+                html_file.name in ("boss.html", "3d.html", "showcase.html", "labyrinth.html", "map.html")
+                or rel_posix.endswith("/mobile/index.html")
+            ):
                 prio = "0.80"
             else:
                 prio = "0.70"
@@ -582,6 +604,16 @@ def build_world_state(metrics: dict, lb_meta: dict | None, commits: list[dict]) 
     playable = []
     for f in metrics["demo_floors"]:
         pad = f"{f['floor']:03d}"
+        subpages = f.get("demo_subpages") or []
+        primary_rel = primary_demo_rel(f["floor"], subpages)
+        root_rel = f"demos/floor-{pad}/"
+        extra_urls = [
+            f"{BASE_URL}/demos/floor-{pad}/{s}"
+            for s in subpages
+            if f"demos/floor-{pad}/{s}" != primary_rel
+        ]
+        if primary_rel != root_rel:
+            extra_urls.insert(0, f"{BASE_URL}/{root_rel}")
         playable.append({
             "floor": f["floor"],
             "name_zh": f.get("name", ""),
@@ -590,8 +622,8 @@ def build_world_state(metrics: dict, lb_meta: dict | None, commits: list[dict]) 
             "status": f.get("status", ""),
             "keeper": f.get("keeper") or "Community",
             "diameter_km": f.get("diameter_km"),
-            "url": f"{BASE_URL}/demos/floor-{pad}/",
-            "subpages": [f"{BASE_URL}/demos/floor-{pad}/{s}" for s in f.get("demo_subpages", [])],
+            "url": f"{BASE_URL}/{primary_rel}",
+            "subpages": extra_urls,
         })
 
     state = {
@@ -720,8 +752,9 @@ def _write_llms_files(metrics: dict, builders: list[dict], lb_meta: dict | None)
         en_name = re.sub(r"^Floor\s+\d+\s*[:：—\-]\s*", "", raw_en, flags=re.IGNORECASE).strip() or raw_en
         keeper = f.get("keeper") or "Community"
         biome = f.get("biome") or "Structured Aincrad floor environment & boss mechanics"
+        demo_rel = primary_demo_rel(f["floor"], f.get("demo_subpages"))
         llms_lines.append(
-            f"- [Floor {pad}: {en_name} ({kind})](demos/floor-{pad}/): Keeper {keeper}. {biome}"
+            f"- [Floor {pad}: {en_name} ({kind})]({demo_rel}): Keeper {keeper}. {biome}"
         )
 
     llms_lines.extend([
@@ -788,7 +821,7 @@ def _write_llms_files(metrics: dict, builders: list[dict], lb_meta: dict | None)
         name_en = (f.get("name_en") or "").replace("|", "/")
         keeper = (f.get("keeper") or "Community").replace("|", "/")
         demo_link = (
-            f"{BASE_URL}/demos/floor-{pad}/"
+            f"{BASE_URL}/{primary_demo_rel(f['floor'], f.get('demo_subpages'))}"
             if (f.get("has_demo") or (DEMOS_DIR / f"floor-{pad}" / "index.html").is_file())
             else "—"
         )
@@ -1155,26 +1188,37 @@ def build_demo_dir_html(metrics: dict, base_rel: str, lang: str) -> str:
         elif f["floor"] == 61:
             kind_tag = "3D WHITEBOX"
 
+        primary_rel = primary_demo_rel(f["floor"], subpages)
         if lang == "en":
             raw = f.get("name_en") or f.get("name") or f"Floor {pad}"
             title = re.sub(r"^Floor\s+\d+\s*[:：—\-]\s*", "", raw, flags=re.IGNORECASE).strip() or raw
             sub_note = f.get("keeper") or "Community"
-            if subpages:
+            if f["floor"] == 74 and primary_rel.endswith("world/"):
+                sub_note += " · incl. inn prototype"
+            elif f["floor"] == 20 and primary_rel.endswith("3d.html"):
+                sub_note += " · incl. 2D entry"
+            elif subpages:
                 sub_note += f" · incl. {subpages[0]}"
         elif lang == "ja":
             title = f.get("name") or f.get("name_en") or f"Floor {pad}"
             sub_note = f.get("keeper") or "コミュニティ"
-            if subpages:
+            if f["floor"] == 74 and primary_rel.endswith("world/"):
+                sub_note += " · 宿屋原型併設"
+            elif f["floor"] == 20 and primary_rel.endswith("3d.html"):
+                sub_note += " · 2D 入口併設"
+            elif subpages:
                 sub_note += f" · {subpages[0]} 併設"
         else:
             title = f.get("name") or f.get("name_en") or f"Floor {pad}"
             sub_note = f.get("keeper") or "社群共維護"
-            if subpages:
+            if f["floor"] == 74 and primary_rel.endswith("world/"):
+                sub_note += " · 含旅舍原型"
+            elif f["floor"] == 20 and primary_rel.endswith("3d.html"):
+                sub_note += " · 含 2D 入口"
+            elif subpages:
                 sub_note += f" · 含 {subpages[0]}"
 
-        href = f"{base_rel}demos/floor-{pad}/"
-        if f["floor"] == 20 and "3d.html" in subpages:
-            href = f"{base_rel}demos/floor-{pad}/3d.html"
+        href = f"{base_rel}{primary_rel}"
         items.append(
             f'            <a class="demo-dir-item" href="{href}">'
             f'<span>F{pad} · {html.escape(kind_tag)}</span>'
@@ -1352,7 +1396,7 @@ def sync_homepage_static_seo(
             title = html.escape(f.get("name_en") or f.get("name", "")) if lang == "en" else html.escape(f.get("name", ""))
             has_demo = bool(f.get("has_demo")) or (DEMOS_DIR / f"floor-{pad}" / "index.html").is_file()
             if has_demo:
-                href = f"{base_rel}demos/floor-{pad}/"
+                href = f"{base_rel}{primary_demo_rel(f['floor'], f.get('demo_subpages'))}"
                 tag = "3D" if f.get("demo_kind", "3d") == "3d" else "2D"
                 list_items.append(f'                  <li><a href="{href}">Floor {pad} {title} ({tag})</a></li>')
             elif f.get("folder"):
