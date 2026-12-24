@@ -1,0 +1,2436 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CARDINAL SYSTEM v7.3 — 艾恩葛朗特 60Hz 黄金母盘调参终端</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --sao-sky-deep: #0b1320;
+      --sao-sky-mid: #132238;
+      --sao-sky-horizon: #1b314d;
+      --sao-glass-bg: linear-gradient(155deg, rgba(248, 250, 253, 0.94) 0%, rgba(235, 241, 248, 0.91) 100%);
+      --sao-glass-sub: rgba(255, 255, 255, 0.72);
+      --sao-glass-dark: rgba(15, 23, 42, 0.045);
+      --sao-ink: #0f172a;
+      --sao-ink-sub: #475569;
+      --sao-ink-muted: #64748b;
+      --sao-gold: #d9941e;
+      --sao-gold-bright: #f0b43c;
+      --sao-gold-glow: rgba(217, 148, 30, 0.28);
+      --sao-cyan: #0284c7;
+      --sao-emerald: #059669;
+      --sao-crimson: #e11d48;
+      --ease-sao: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      color: var(--sao-ink);
+      font-family: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', -apple-system, BlinkMacSystemFont, sans-serif;
+      background:
+        radial-gradient(1200px 680px at 15% -10%, rgba(56, 189, 248, 0.22), transparent 60%),
+        radial-gradient(900px 600px at 88% 12%, rgba(240, 180, 60, 0.16), transparent 62%),
+        linear-gradient(175deg, var(--sao-sky-deep) 0%, var(--sao-sky-mid) 52%, var(--sao-sky-horizon) 100%);
+      background-attachment: fixed;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    .font-sao {
+      font-family: 'Rajdhani', 'Noto Sans SC', sans-serif;
+      letter-spacing: 0.03em;
+    }
+
+    .font-mono-num {
+      font-family: 'JetBrains Mono', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Background Aincrad Polygon Canvas */
+    #aincradBgCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Sleek Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.06); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.38); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(217, 148, 30, 0.7); }
+
+    /* Iconic SAO Frosted Pearl-Silver Chamfered Glass Panel */
+    .sao-panel {
+      position: relative;
+      background: var(--sao-glass-bg);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.88);
+      box-shadow:
+        0 20px 44px -18px rgba(4, 12, 26, 0.58),
+        inset 0 1px 0 rgba(255, 255, 255, 0.95),
+        inset 0 -1px 0 rgba(148, 163, 184, 0.25);
+      clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+      transition: box-shadow 0.25s var(--ease-sao), transform 0.25s var(--ease-sao);
+    }
+
+    /* Subtle metallic gold corner accent on main panels */
+    .sao-panel::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 15px;
+      height: 15px;
+      background: linear-gradient(225deg, rgba(217, 148, 30, 0.55) 0%, rgba(217, 148, 30, 0) 58%);
+      pointer-events: none;
+    }
+
+    /* Inner recessed crystal card */
+    .sao-subcard {
+      background: rgba(255, 255, 255, 0.86);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 4px 12px -6px rgba(15, 23, 42, 0.12);
+      border-radius: 6px;
+    }
+
+    /* SAO Floating Header HUD */
+    .sao-hud-header {
+      background: linear-gradient(180deg, rgba(248, 251, 255, 0.95) 0%, rgba(234, 241, 249, 0.92) 100%);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.9);
+      box-shadow: 0 12px 32px -12px rgba(4, 12, 26, 0.5);
+    }
+
+    /* SAO Signature Circular Medallion Button */
+    .sao-medallion {
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(145deg, #ffffff 0%, #e2e8f0 100%);
+      border: 2px solid #cbd5e1;
+      color: #475569;
+      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.12), inset 0 1px 1px #ffffff;
+      transition: all 0.22s var(--ease-sao);
+      flex-shrink: 0;
+    }
+
+    .nav-tab {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 6px 14px 6px 7px;
+      background: rgba(255, 255, 255, 0.55);
+      border: 1px solid rgba(148, 163, 184, 0.32);
+      color: #475569;
+      clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 9px 100%, 0 calc(100% - 9px));
+      transition: all 0.22s var(--ease-sao);
+    }
+    .nav-tab:hover {
+      background: rgba(255, 255, 255, 0.92);
+      color: #0f172a;
+      border-color: rgba(217, 148, 30, 0.45);
+    }
+    .nav-tab.active {
+      background: linear-gradient(135deg, #ffffff 0%, #fef6e4 100%);
+      border-color: var(--sao-gold);
+      color: #0f172a;
+      box-shadow: 0 6px 16px -6px rgba(217, 148, 30, 0.35);
+    }
+    .nav-tab.active .sao-medallion {
+      background: linear-gradient(135deg, #f3bc49 0%, #d48c16 100%);
+      border-color: #fef3c7;
+      color: #ffffff;
+      box-shadow: 0 0 0 3px rgba(217, 148, 30, 0.22), 0 4px 10px rgba(217, 148, 30, 0.4);
+    }
+
+    /* Left Parameter Group Circular Icons */
+    .param-group-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 4px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      color: #64748b;
+      transition: all 0.2s var(--ease-sao);
+    }
+    .param-group-btn .ring-dot {
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(145deg, #ffffff, #e2e8f0);
+      border: 1.8px solid #cbd5e1;
+      color: #475569;
+      transition: all 0.2s var(--ease-sao);
+    }
+    .param-group-btn:hover .ring-dot {
+      border-color: var(--sao-gold);
+      color: var(--sao-gold);
+    }
+    .param-group-btn.active {
+      color: #0f172a;
+      font-weight: 600;
+    }
+    .param-group-btn.active .ring-dot {
+      background: linear-gradient(135deg, #f3bc49 0%, #d48c16 100%);
+      border-color: #fffbeb;
+      color: #ffffff;
+      box-shadow: 0 0 0 3px rgba(217, 148, 30, 0.2), 0 3px 8px rgba(217, 148, 30, 0.35);
+    }
+
+    /* SAO Diamond-Faceted Precision Slider */
+    input[type="range"].cardinal-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 2px;
+      background: linear-gradient(90deg, #d9941e var(--pct, 50%), rgba(148, 163, 184, 0.32) var(--pct, 50%));
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].cardinal-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: 2px;
+      transform: rotate(45deg);
+      background: linear-gradient(135deg, #ffffff 0%, #fef3c7 100%);
+      border: 2px solid #c98312;
+      box-shadow: 0 0 0 3px rgba(217, 148, 30, 0.18), 0 2px 5px rgba(15, 23, 42, 0.25);
+      cursor: pointer;
+      transition: transform 0.18s var(--ease-sao), box-shadow 0.18s var(--ease-sao);
+    }
+    input[type="range"].cardinal-slider::-webkit-slider-thumb:hover {
+      transform: rotate(45deg) scale(1.18);
+      box-shadow: 0 0 0 5px rgba(217, 148, 30, 0.28), 0 3px 8px rgba(15, 23, 42, 0.3);
+    }
+    input[type="range"].cardinal-slider::-moz-range-thumb {
+      width: 13px;
+      height: 13px;
+      border-radius: 2px;
+      transform: rotate(45deg);
+      background: #ffffff;
+      border: 2px solid #c98312;
+      cursor: pointer;
+    }
+
+    /* SAO Slanted Parallelogram HP / Gauge Bar */
+    .sao-bar-track {
+      position: relative;
+      height: 14px;
+      background: rgba(15, 23, 42, 0.12);
+      border: 1.5px solid rgba(255, 255, 255, 0.95);
+      box-shadow: inset 0 2px 4px rgba(15, 23, 42, 0.18), 0 1px 3px rgba(15, 23, 42, 0.12);
+      transform: skewX(-22deg);
+      overflow: hidden;
+      border-radius: 2px;
+    }
+    .sao-bar-fill {
+      height: 100%;
+      position: relative;
+      transition: width 0.25s var(--ease-sao);
+    }
+    .sao-bar-fill::after {
+      content: "";
+      position: absolute;
+      inset: 0 0 50% 0;
+      background: linear-gradient(180deg, rgba(255,255,255,0.42), rgba(255,255,255,0.05));
+    }
+
+    /* SAO Chamfered Action Button */
+    .sao-btn-gold {
+      background: linear-gradient(135deg, #eab03c 0%, #c98414 100%);
+      color: #ffffff;
+      border: 1px solid rgba(254, 243, 199, 0.65);
+      clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+      box-shadow: 0 6px 16px -6px rgba(201, 132, 20, 0.55);
+      transition: all 0.2s var(--ease-sao);
+    }
+    .sao-btn-gold:hover {
+      filter: brightness(1.06);
+      transform: translateY(-1px);
+    }
+    .sao-btn-gold:active, .sao-btn-silver:active, .nav-tab:active, .param-group-btn:active {
+      transform: scale(0.975);
+    }
+
+    .sao-btn-silver {
+      background: linear-gradient(180deg, #ffffff 0%, #e8eef5 100%);
+      color: #334155;
+      border: 1px solid rgba(148, 163, 184, 0.45);
+      clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 7px 100%, 0 calc(100% - 7px));
+      transition: all 0.2s var(--ease-sao);
+    }
+    .sao-btn-silver:hover {
+      background: #ffffff;
+      color: #0f172a;
+      border-color: var(--sao-gold);
+      transform: translateY(-1px);
+    }
+
+    /* Striped Ghost Bar for Truncated Frames */
+    .bg-striped-ghost {
+      background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(2, 132, 199, 0.16),
+        rgba(2, 132, 199, 0.16) 5px,
+        rgba(255, 255, 255, 0.75) 5px,
+        rgba(255, 255, 255, 0.75) 10px
+      );
+    }
+
+    /* Balance beam smooth tilt */
+    .balance-beam {
+      transition: transform 0.45s var(--ease-sao);
+      transform-origin: 160px 54px;
+    }
+
+    /* Smooth stage reveal */
+    .stage-panel {
+      animation: saoReveal 0.28s var(--ease-sao);
+    }
+    @keyframes saoReveal {
+      from { opacity: 0; transform: translateY(7px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Floating diamond status dot */
+    .sao-diamond {
+      width: 8px;
+      height: 8px;
+      transform: rotate(45deg);
+      display: inline-block;
+    }
+
+    /* Toast */
+    .toast-enter {
+      animation: toastPop 0.25s var(--ease-sao);
+    }
+    @keyframes toastPop {
+      from { opacity: 0; transform: translate(-50%, 12px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+  </style>
+</head>
+<body class="flex flex-col relative">
+  <!-- Ambient Aincrad Floating Polygon Shards -->
+  <canvas id="aincradBgCanvas"></canvas>
+
+  <!-- S39 Draft Notice Bar (zero localStorage writes) -->
+  <div class="relative z-40 bg-amber-950/92 text-amber-50 border-b border-amber-400/50 text-xs px-4 py-1.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+    <span class="font-semibold">S39 草案 · RFC-0012</span>
+    <span>本互動調參頁僅供原稿 <code>cardinal_v7_3_alt</code> 模擬參考（20+3L 自由配點／50 槽／8F，不覆寫 S16 或 #494）；對齊 S16 定案與 <code>ms</code> 權威單位的 <code>s16_default</code> 數據請見 <a class="underline text-amber-200 hover:text-white" href="./ace-core-bundle.json">ace-core-bundle.json</a> 與 <a class="underline text-amber-200 hover:text-white" href="./README.md">README.md</a>。</span>
+  </div>
+
+  <!-- TOP FLOATING CARDINAL HUD HEADER -->
+  <header class="sticky top-0 z-30 sao-hud-header">
+    <div class="max-w-[1620px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- Brand Emblem -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-full bg-gradient-to-br from-[#f3bc49] to-[#c47f10] flex items-center justify-center border-2 border-white shadow-md shadow-amber-500/30 shrink-0">
+          <i data-lucide="compass" class="w-5 h-5 text-white stroke-[2.3]"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="font-sao text-lg sm:text-xl font-bold tracking-wider text-slate-900 leading-none truncate">CARDINAL <span class="text-[#c98414]">v7.3</span></h1>
+            <span class="hidden md:inline-flex items-center px-2 py-0.5 text-xs font-sao font-bold uppercase tracking-widest bg-slate-900 text-[#f3bc49] rounded-sm">AINCRAD 60Hz</span>
+          </div>
+          <p class="text-[13px] text-slate-600 truncate hidden sm:block mt-0.5">艾恩葛朗特黄金母盘 · 实时数值调参终端</p>
+        </div>
+      </div>
+
+      <!-- Center: Audit Status Gem + Presets -->
+      <div class="flex items-center gap-2.5 sm:gap-3">
+        <button id="auditBadgeBtn" type="button" class="flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-xs font-semibold transition-all cursor-pointer shadow-sm">
+          <span id="auditDot" class="sao-diamond"></span>
+          <span id="auditBadgeText" class="font-mono-num">12/12 红线通过</span>
+        </button>
+
+        <div class="hidden xl:flex items-center bg-slate-900/[0.05] border border-slate-300/70 rounded-md p-1 gap-1">
+          <button type="button" data-preset="gold" class="preset-btn px-2.5 py-1 rounded text-xs font-semibold bg-white text-slate-900 shadow-sm transition-all">黄金母盘</button>
+          <button type="button" data-preset="canon" class="preset-btn px-2.5 py-1 rounded text-xs font-medium text-slate-600 hover:text-slate-900 transition-all">原著铁人</button>
+          <button type="button" data-preset="fair" class="preset-btn px-2.5 py-1 rounded text-xs font-medium text-slate-600 hover:text-slate-900 transition-all">现代公平</button>
+          <button type="button" data-preset="stress" class="preset-btn px-2.5 py-1 rounded text-xs font-medium text-rose-600 hover:text-rose-700 transition-all">红线压测</button>
+        </div>
+      </div>
+
+      <!-- Right Actions -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="toggleParamsMobileBtn" type="button" class="lg:hidden inline-flex items-center gap-1.5 px-3 py-1.5 sao-btn-silver text-xs font-medium">
+          <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-[#c98414]"></i>
+          <span>调参</span>
+        </button>
+        <button id="resetAllBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 sao-btn-silver text-xs font-medium" title="重置全部参数至 v7.3 Gold 默认值">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">重置</span>
+        </button>
+        <button id="openExportBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 sao-btn-gold font-semibold text-xs">
+          <i data-lucide="download" class="w-3.5 h-3.5 stroke-[2.3]"></i>
+          <span class="hidden sm:inline">导出母盘</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <div class="relative z-10 flex-1 max-w-[1620px] w-full mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+    <!-- LEFT SIDEBAR: SAO FLOATING PARAMETER CONSOLE -->
+    <aside id="paramSidebar" class="lg:col-span-4 xl:col-span-3 sao-panel p-4 lg:sticky lg:top-20 flex flex-col max-h-[calc(100vh-6.2rem)]">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-300/60">
+        <div class="flex items-center gap-2">
+          <span class="w-1 h-5 bg-gradient-to-b from-[#f0b43c] to-[#c98414] rounded-full"></span>
+          <div>
+            <h2 class="text-[15px] font-bold text-slate-900 tracking-wide">系统公理调参台</h2>
+            <p class="text-[13px] text-slate-600">实时驱动 110 区生态与 12 维审计</p>
+          </div>
+        </div>
+        <span id="modifiedCountBadge" class="hidden px-2 py-0.5 rounded-full text-xs font-mono-num font-semibold bg-amber-100 text-amber-800 border border-amber-300">0 项已改</span>
+      </div>
+
+      <!-- Mobile Presets -->
+      <div class="grid grid-cols-4 gap-1 mt-3 xl:hidden">
+        <button type="button" data-preset="gold" class="preset-btn py-1.5 rounded text-[13px] font-semibold bg-white text-slate-900 border border-slate-300">母盘</button>
+        <button type="button" data-preset="canon" class="preset-btn py-1.5 rounded text-[13px] font-medium text-slate-600 bg-white/50 border border-slate-200">铁人</button>
+        <button type="button" data-preset="fair" class="preset-btn py-1.5 rounded text-[13px] font-medium text-slate-600 bg-white/50 border border-slate-200">公平</button>
+        <button type="button" data-preset="stress" class="preset-btn py-1.5 rounded text-[13px] font-semibold text-rose-600 bg-rose-50 border border-rose-200">压测</button>
+      </div>
+
+      <!-- SAO Circular Parameter Group Tabs -->
+      <div id="paramGroupTabs" class="grid grid-cols-5 gap-1 mt-3 pb-3 border-b border-slate-300/60">
+        <button type="button" data-group="stats" class="param-group-btn active text-[13px]">
+          <span class="ring-dot"><i data-lucide="scale" class="w-3.5 h-3.5"></i></span>
+          <span>双维</span>
+        </button>
+        <button type="button" data-group="combat" class="param-group-btn text-[13px]">
+          <span class="ring-dot"><i data-lucide="swords" class="w-3.5 h-3.5"></i></span>
+          <span>连携</span>
+        </button>
+        <button type="button" data-group="aggro" class="param-group-btn text-[13px]">
+          <span class="ring-dot"><i data-lucide="shield-alert" class="w-3.5 h-3.5"></i></span>
+          <span>韧性</span>
+        </button>
+        <button type="button" data-group="forge" class="param-group-btn text-[13px]">
+          <span class="ring-dot"><i data-lucide="hammer" class="w-3.5 h-3.5"></i></span>
+          <span>锻造</span>
+        </button>
+        <button type="button" data-group="rules" class="param-group-btn text-[13px]">
+          <span class="ring-dot"><i data-lucide="crown" class="w-3.5 h-3.5"></i></span>
+          <span>生态</span>
+        </button>
+      </div>
+
+      <!-- Sliders List -->
+      <div id="paramSlidersContainer" class="mt-3 space-y-2.5 overflow-y-auto pr-1 flex-1 min-h-[280px]"></div>
+
+      <!-- Mode Switches Footer -->
+      <div class="mt-3 pt-3 border-t border-slate-300/60 grid grid-cols-2 gap-2">
+        <div class="sao-subcard p-2">
+          <div class="text-xs font-semibold text-slate-600 mb-1">LA 尾刀法则</div>
+          <select id="laModeSelect" class="w-full bg-white text-xs font-medium text-slate-800 border border-slate-300 rounded px-2 py-1 focus:outline-none focus:border-[#d9941e]">
+            <option value="CANON_BEATER">原著封弊者</option>
+            <option value="MODERN_FAIR">现代公平</option>
+          </select>
+        </div>
+        <div class="sao-subcard p-2">
+          <div class="text-xs font-semibold text-slate-600 mb-1">死亡遗产规则</div>
+          <select id="deathModeSelect" class="w-full bg-white text-xs font-medium text-slate-800 border border-slate-300 rounded px-2 py-1 focus:outline-none focus:border-[#d9941e]">
+            <option value="IRONMAN_LEGACY_ECHO">黑铁宫继承</option>
+            <option value="ABSOLUTE_WIPE">绝对清零</option>
+          </select>
+        </div>
+      </div>
+    </aside>
+
+    <!-- RIGHT STAGE: VISUAL WORKBENCHES -->
+    <main class="lg:col-span-8 xl:col-span-9 flex flex-col gap-4 min-w-0">
+
+      <!-- SAO MEDALLION NAVIGATION BAR -->
+      <nav class="sao-panel p-2 flex items-center gap-2 overflow-x-auto">
+        <button type="button" data-stage="overview" class="nav-tab active shrink-0 text-[13px] font-semibold">
+          <span class="sao-medallion"><i data-lucide="layout-dashboard" class="w-4 h-4"></i></span>
+          <span>总览与 12 维体检</span>
+        </button>
+        <button type="button" data-stage="balance" class="nav-tab shrink-0 text-[13px] font-semibold">
+          <span class="sao-medallion"><i data-lucide="scale" class="w-4 h-4"></i></span>
+          <span>双维天平</span>
+        </button>
+        <button type="button" data-stage="frames" class="nav-tab shrink-0 text-[13px] font-semibold">
+          <span class="sao-medallion"><i data-lucide="film" class="w-4 h-4"></i></span>
+          <span>60Hz 剑技帧轴</span>
+        </button>
+        <button type="button" data-stage="forge" class="nav-tab shrink-0 text-[13px] font-semibold">
+          <span class="sao-medallion"><i data-lucide="flame" class="w-4 h-4"></i></span>
+          <span>50 槽铁匠铺</span>
+        </button>
+        <button type="button" data-stage="poise" class="nav-tab shrink-0 text-[13px] font-semibold">
+          <span class="sao-medallion"><i data-lucide="shield" class="w-4 h-4"></i></span>
+          <span>Switch 与韧性</span>
+        </button>
+        <button type="button" data-stage="raid" class="nav-tab shrink-0 text-[13px] font-semibold">
+          <span class="sao-medallion"><i data-lucide="play" class="w-4 h-4"></i></span>
+          <span>60Hz 实战回放</span>
+        </button>
+      </nav>
+
+      <!-- ================= STAGE 1: OVERVIEW & 12-DIM AUDIT ================= -->
+      <section id="stage-overview" class="stage-panel space-y-4">
+        <!-- 4 Hero SAO Telemetry Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+          <!-- KPI 1 -->
+          <div class="sao-panel p-4 flex flex-col justify-between">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-slate-600">75F 双维边际战力比</span>
+              <span id="kpiRatioTag" class="px-2 py-0.5 rounded-sm text-xs font-mono-num font-bold bg-emerald-100 text-emerald-700 border border-emerald-300">均衡</span>
+            </div>
+            <div class="mt-2.5 flex items-baseline gap-1.5">
+              <span id="kpiMarginalRatio" class="font-sao text-3xl font-bold text-[#c98414] leading-none">1.0004</span>
+              <span class="text-xs text-slate-600 font-mono-num">: 1.0000</span>
+            </div>
+            <div class="mt-3 pt-2 border-t border-slate-200/80 text-[13px] text-slate-600 flex justify-between font-mono-num">
+              <span>+100 STR <b id="kpiStrGain" class="text-slate-800">+16.85%</b></span>
+              <span>+100 AGI <b id="kpiAgiGain" class="text-slate-800">+16.80%</b></span>
+            </div>
+          </div>
+
+          <!-- KPI 2 -->
+          <div class="sao-panel p-4 flex flex-col justify-between">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-slate-600">Lv.78 敏剑生命锚点</span>
+              <span id="kpiHpTag" class="px-2 py-0.5 rounded-sm text-xs font-mono-num font-bold bg-emerald-100 text-emerald-700 border border-emerald-300">吻合</span>
+            </div>
+            <div class="mt-2.5 flex items-baseline gap-1.5">
+              <span id="kpiLv78Hp" class="font-sao text-3xl font-bold text-slate-900 leading-none">14,422</span>
+              <span class="text-xs text-slate-600 font-mono-num">/ 14,500 HP</span>
+            </div>
+            <div class="mt-3 pt-2 border-t border-slate-200/80 text-[13px] text-slate-600 flex justify-between font-mono-num">
+              <span>4F免伤 <b id="kpiDr4f" class="text-sky-700">93.1%</b></span>
+              <span>回血 <b id="kpiBh78" class="text-emerald-700">61/s</b></span>
+            </div>
+          </div>
+
+          <!-- KPI 3 -->
+          <div class="sao-panel p-4 flex flex-col justify-between">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-slate-600">50 槽不可逆锻造期望</span>
+              <span id="kpiForgeTag" class="px-2 py-0.5 rounded-sm text-xs font-mono-num font-bold bg-emerald-100 text-emerald-700 border border-emerald-300">收敛</span>
+            </div>
+            <div class="mt-2.5 flex items-baseline gap-1.5">
+              <span id="kpiForgeNat" class="font-sao text-3xl font-bold text-[#c98414] leading-none">+37.81</span>
+              <span class="text-xs text-slate-600">自然期望</span>
+            </div>
+            <div class="mt-3 pt-2 border-t border-slate-200/80 text-[13px] text-slate-600 flex justify-between font-mono-num">
+              <span>矿石极限 <b id="kpiForgeMax" class="text-amber-700">+40.5</b></span>
+              <span>安全带 36~41</span>
+            </div>
+          </div>
+
+          <!-- KPI 4 -->
+          <div class="sao-panel p-4 flex flex-col justify-between">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-slate-600">48 人团本韧性缩放</span>
+              <span id="kpiPoiseTag" class="px-2 py-0.5 rounded-sm text-xs font-mono-num font-bold bg-emerald-100 text-emerald-700 border border-emerald-300">防锁死</span>
+            </div>
+            <div class="mt-2.5 flex items-baseline gap-1.5">
+              <span id="kpiPoiseMult" class="font-sao text-3xl font-bold text-sky-700 leading-none">5.86x</span>
+              <span class="text-xs text-slate-600">相对 6 人小队</span>
+            </div>
+            <div class="mt-3 pt-2 border-t border-slate-200/80 text-[13px] text-slate-600 flex justify-between font-mono-num">
+              <span>75F韧性 <b id="kpiPoise75" class="text-slate-800">3,558</b></span>
+              <span>红线 &ge;5.50x</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 110-Zone Curve Explorer -->
+        <div class="sao-panel p-5">
+          <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3 mb-4">
+            <div class="flex items-start gap-2.5">
+              <span class="w-1 h-9 bg-gradient-to-b from-[#0284c7] to-[#d9941e] rounded-full mt-0.5"></span>
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h3 id="zonesCurveTitle" class="text-[15px] font-bold text-slate-900 tracking-tight">地上 1F ~ 100F 数值成长曲线</h3>
+                  <span id="zonesCurveLvBadge" class="px-1.5 py-0.5 rounded-sm bg-slate-900/5 border border-slate-300/80 text-xs font-mono-num font-semibold text-slate-600">Lv.8 – Lv.124</span>
+                </div>
+                <p class="text-xs text-slate-600 mt-0.5">地上百层与黑铁宫地下十层独立视图，随时对比多维成长曲线</p>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 self-start">
+              <div class="flex items-center gap-1 bg-amber-50 border border-amber-300/80 rounded-md p-1">
+                <button type="button" data-zone-scope="ground" class="zone-scope-tab px-2.5 py-1 rounded text-xs font-semibold bg-gradient-to-r from-[#eab03c] to-[#c98414] text-white shadow-sm">地上 1F~100F</button>
+                <button type="button" data-zone-scope="under" class="zone-scope-tab px-2.5 py-1 rounded text-xs font-medium text-slate-600 hover:text-slate-900">黑铁宫 B1~B10</button>
+              </div>
+              <div class="flex items-center gap-1 bg-slate-900/[0.05] border border-slate-300/80 rounded-md p-1">
+                <button type="button" data-curve="power" class="curve-tab px-2.5 py-1 rounded text-xs font-semibold bg-white text-slate-900 shadow-sm">生命与攻防</button>
+                <button type="button" data-curve="boss" class="curve-tab px-2.5 py-1 rounded text-xs font-medium text-slate-600 hover:text-slate-900">头目血量与韧性</button>
+                <button type="button" data-curve="economy" class="curve-tab px-2.5 py-1 rounded text-xs font-medium text-slate-600 hover:text-slate-900">珂尔经济漏斗</button>
+              </div>
+            </div>
+          </div>
+          <div class="relative h-72 sao-subcard p-3">
+            <canvas id="zonesCurveChart"></canvas>
+          </div>
+        </div>
+
+        <!-- 12-Dimension Redline Audit Grid -->
+        <div class="sao-panel p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+            <div class="flex items-center gap-2.5">
+              <span class="w-1 h-7 bg-gradient-to-b from-[#059669] to-[#d9941e] rounded-full"></span>
+              <div>
+                <h3 class="text-[15px] font-bold text-slate-900">12 维自动化数理与《刀剑神域》原著红线门禁</h3>
+                <p class="text-xs text-slate-600 mt-0.5">与 <code class="font-mono-num text-[#b4720c] font-semibold">run_cardinal_audit_v7_3()</code> 实时同步，点击任意卡片定位左侧对应调参组</p>
+              </div>
+            </div>
+            <span id="auditSummaryCount" class="text-xs font-mono-num font-semibold px-3 py-1 rounded-sm bg-emerald-100 text-emerald-800 border border-emerald-300">0 条异常</span>
+          </div>
+          <div id="auditGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5"></div>
+        </div>
+      </section>
+
+      <!-- ================= STAGE 2: STR/AGI BALANCE & HEAVY GATE ================= -->
+      <section id="stage-balance" class="stage-panel hidden space-y-4">
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+          <div class="xl:col-span-5 sao-panel p-5 flex flex-col justify-between">
+            <div>
+              <h3 class="text-[15px] font-bold text-slate-900">双维边际战力天平 (M-1 可视化)</h3>
+              <p class="text-xs text-slate-600 mt-0.5">在任意楼层与武器树下，实时观察 +100 STR 与 +100 AGI 的综合战力指数 (CPI) 增益</p>
+
+              <!-- SVG Tilting Scale -->
+              <div class="my-4 sao-subcard p-3 flex flex-col items-center">
+                <svg viewBox="0 0 320 132" class="w-full max-w-[320px] h-auto">
+                  <line x1="160" y1="24" x2="160" y2="114" stroke="#64748b" stroke-width="3" stroke-linecap="round" />
+                  <path d="M126 114 L194 114 L184 124 L136 124 Z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5" />
+                  <circle cx="160" cy="54" r="6" fill="#d9941e" stroke="#ffffff" stroke-width="2" />
+                  <g id="balanceBeamGroup" class="balance-beam">
+                    <line x1="56" y1="54" x2="264" y2="54" stroke="#c98414" stroke-width="3.5" stroke-linecap="round" />
+                    <line x1="56" y1="54" x2="40" y2="88" stroke="#94a3b8" stroke-width="1.3" />
+                    <line x1="56" y1="54" x2="72" y2="88" stroke="#94a3b8" stroke-width="1.3" />
+                    <path d="M32 88 Q56 104 80 88 Z" fill="rgba(217, 148, 30, 0.25)" stroke="#c98414" stroke-width="1.6" />
+                    <text x="56" y="81" text-anchor="middle" fill="#b45309" font-size="10.5" font-weight="700" font-family="JetBrains Mono">STR</text>
+                    <line x1="264" y1="54" x2="248" y2="88" stroke="#94a3b8" stroke-width="1.3" />
+                    <line x1="264" y1="54" x2="280" y2="88" stroke="#94a3b8" stroke-width="1.3" />
+                    <path d="M240 88 Q264 104 288 88 Z" fill="rgba(2, 132, 199, 0.22)" stroke="#0284c7" stroke-width="1.6" />
+                    <text x="264" y="81" text-anchor="middle" fill="#0369a1" font-size="10.5" font-weight="700" font-family="JetBrains Mono">AGI</text>
+                  </g>
+                </svg>
+                <div class="w-full flex items-center justify-between text-xs font-mono-num px-2 mt-1">
+                  <span class="text-amber-700">+100 STR <b id="scaleStrGain">+16.85%</b></span>
+                  <span id="scaleRatioCenter" class="px-2 py-0.5 rounded bg-slate-900 text-[#f3bc49] font-semibold">1.0004 : 1</span>
+                  <span class="text-sky-700">+100 AGI <b id="scaleAgiGain">+16.80%</b></span>
+                </div>
+              </div>
+
+              <!-- Lab Selectors -->
+              <div class="space-y-3">
+                <div class="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label class="text-[13px] font-medium text-slate-600 block mb-1">测试楼层 (<span id="balFloorLabel" class="font-mono-num text-[#b4720c] font-semibold">75F · Lv.95</span>)</label>
+                    <input id="balFloorSlider" type="range" min="1" max="100" value="75" class="cardinal-slider" style="--pct:74.7%" />
+                  </div>
+                  <div>
+                    <label class="text-[13px] font-medium text-slate-600 block mb-1">武器流派树</label>
+                    <select id="balWeaponSelect" class="w-full bg-white text-xs font-medium text-slate-800 border border-slate-300 rounded px-2.5 py-1.5 focus:outline-none focus:border-[#d9941e]"></select>
+                  </div>
+                </div>
+
+                <div>
+                  <div class="flex justify-between text-[13px] mb-1">
+                    <span class="text-amber-700 font-mono-num font-semibold">力量配比 STR: <b id="balStrVal">152</b></span>
+                    <span class="text-sky-700 font-mono-num font-semibold">敏捷配比 AGI: <b id="balAgiVal">153</b></span>
+                  </div>
+                  <input id="balSplitSlider" type="range" min="10" max="90" value="50" class="cardinal-slider" style="--pct:50%" />
+                  <div class="flex justify-between text-xs text-slate-600 mt-1">
+                    <span>纯敏细剑 (10/90)</span>
+                    <span>均衡剑士 (50/50)</span>
+                    <span>重装力战 (90/10)</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div id="heavyGateBox" class="mt-4 p-3 rounded-md border text-xs"></div>
+          </div>
+
+          <div class="xl:col-span-7 sao-panel p-5 flex flex-col gap-4">
+            <div>
+              <h3 class="text-[15px] font-bold text-slate-900">实时角色战斗面板与 CPI 乘区拆解</h3>
+              <p class="text-xs text-slate-600 mt-0.5">公式：<code class="font-mono-num text-slate-700 font-semibold">CPI = TotalATK × CritMult × CycleMult × EHPMult</code></p>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5" id="combatantMetricsGrid"></div>
+            <div class="relative h-64 sao-subcard p-3">
+              <canvas id="balanceCompareChart"></canvas>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= STAGE 3: 60FPS SWORD SKILL TIMELINE ================= -->
+      <section id="stage-frames" class="stage-panel hidden space-y-4">
+        <div class="sao-panel p-5 space-y-4">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div>
+              <h3 class="text-[15px] font-bold text-slate-900">60Hz 剑技帧数时间轴与连携门禁实验室 (35 招七系)</h3>
+              <p class="text-xs text-slate-600 mt-0.5">直观拆解 Startup / Active / Delay 帧结构，即时检验同武 40% 架势连携与下盘体术 65% 桥接规则</p>
+            </div>
+            <span class="px-3 py-1 rounded-sm bg-slate-900 text-[#f3bc49] font-mono-num text-xs font-semibold">全库合法连携边: <b id="totalEdgesCount">0</b> 条</span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="sao-subcard p-3">
+              <label class="text-[13px] font-semibold text-slate-600 block mb-1.5">起手剑技 (Skill A)</label>
+              <select id="skillASelect" class="w-full bg-white text-xs font-medium text-slate-900 border border-slate-300 rounded px-3 py-2 focus:outline-none focus:border-[#d9941e]"></select>
+              <div id="skillAMeta" class="mt-2 flex flex-wrap gap-1.5 text-xs font-mono-num"></div>
+            </div>
+            <div class="sao-subcard p-3">
+              <label class="text-[13px] font-semibold text-slate-600 block mb-1.5">派生连携剑技 (Skill B)</label>
+              <select id="skillBSelect" class="w-full bg-white text-xs font-medium text-slate-900 border border-slate-300 rounded px-3 py-2 focus:outline-none focus:border-[#d9941e]"></select>
+              <div id="skillBMeta" class="mt-2 flex flex-wrap gap-1.5 text-xs font-mono-num"></div>
+            </div>
+          </div>
+
+          <div id="connectVerdictBanner" class="p-3.5 rounded-md border flex flex-col sm:flex-row sm:items-center justify-between gap-2"></div>
+
+          <div class="sao-subcard p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-[13px]">
+              <span class="font-bold text-slate-800">帧数结构甘特图 (1 Frame = 16.67ms)</span>
+              <div class="flex flex-wrap items-center gap-3 text-xs text-slate-600">
+                <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-amber-400 inline-block"></i>前摇 Startup</span>
+                <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-sky-500 inline-block"></i>判定 Active</span>
+                <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-indigo-600 inline-block"></i>蓝光连携窗</span>
+                <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-rose-500 inline-block"></i>剩余硬直 Delay</span>
+                <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-striped-ghost border border-sky-500 inline-block"></i>连携截断省帧</span>
+              </div>
+            </div>
+            <div id="frameTimelineVisual" class="space-y-3"></div>
+          </div>
+
+          <div>
+            <h4 class="text-xs font-bold text-slate-700 mb-2">当前起手技的可派生合法连携路径 (点击即刻预览)</h4>
+            <div id="skillALegalTargets" class="flex flex-wrap gap-2"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= STAGE 4: 50-SLOT MARKOV FORGE ================= -->
+      <section id="stage-forge" class="stage-panel hidden space-y-4">
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+          <div class="xl:col-span-7 sao-panel p-5 flex flex-col gap-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h3 class="text-[15px] font-bold text-slate-900">不可逆 50 槽马尔可夫期望分布 (DP 精确解)</h3>
+                <p class="text-xs text-slate-600 mt-0.5">对齐《Material Edition 01》铁匠铺法则：失败永久消耗 1 格寿命</p>
+              </div>
+              <div class="flex items-center gap-2 text-xs">
+                <span class="text-slate-600 font-medium">总槽位:</span>
+                <input id="forgeSlotsInput" type="number" min="8" max="50" value="50" class="w-16 bg-white border border-slate-300 rounded px-2 py-1 font-mono-num text-center font-bold text-[#c98414]" />
+              </div>
+            </div>
+            <div class="relative h-72 sao-subcard p-3">
+              <canvas id="forgeDpChart"></canvas>
+            </div>
+            <div class="grid grid-cols-3 gap-2.5 text-center" id="forgeSummaryStats"></div>
+          </div>
+
+          <div class="xl:col-span-5 sao-panel p-5 flex flex-col justify-between gap-4">
+            <div>
+              <div class="flex items-center justify-between">
+                <h3 class="text-[15px] font-bold text-slate-900 flex items-center gap-2">
+                  <i data-lucide="hammer" class="w-4 h-4 text-[#c98414]"></i>
+                  莉兹贝特铁匠铺 · 实景敲锤体验
+                </h3>
+                <span id="simForgeStatusBadge" class="px-2 py-0.5 rounded-sm text-xs font-mono-num font-bold bg-emerald-100 text-emerald-700 border border-emerald-300">可锤炼</span>
+              </div>
+              <p class="text-xs text-slate-600 mt-0.5">体验不可逆 50 槽、&ge;<span id="simCatThreshLabel" class="font-mono-num font-semibold text-slate-800">30</span> 阶防碎触媒与神圣矿石修槽</p>
+
+              <div class="mt-3 sao-subcard p-3">
+                <div class="flex justify-between text-[13px] font-mono-num mb-2">
+                  <span class="text-slate-600">强化 <b id="simPlusVal" class="text-[#c98414] text-sm">+0</b></span>
+                  <span class="text-slate-600">剩余 <b id="simRemSlots" class="text-sky-700">50</b>/50</span>
+                  <span class="text-slate-600">下锤率 <b id="simNextProb" class="text-emerald-700">99.0%</b></span>
+                </div>
+                <div id="forgeSlotsGrid" class="grid grid-cols-10 gap-1.5"></div>
+              </div>
+
+              <div class="mt-3 flex items-center justify-between sao-subcard px-3 py-2">
+                <label class="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+                  <input id="simUseCatalyst" type="checkbox" checked class="accent-[#d9941e] w-3.5 h-3.5" />
+                  <span>启用防碎触媒 (保武器不保槽位)</span>
+                </label>
+                <span id="simShatterRisk" class="text-[13px] font-mono-num text-slate-600">碎剑风险: 0%</span>
+              </div>
+              <div id="simForgeLog" class="mt-2.5 text-xs text-slate-700 sao-subcard px-3 py-2 min-h-[38px] flex items-center">点击下方按钮开始锤炼你的阐释者 / 逐暗者。</div>
+            </div>
+
+            <div class="space-y-2">
+              <div class="grid grid-cols-3 gap-2">
+                <button id="simHammer1Btn" type="button" class="py-2 sao-btn-gold font-semibold text-xs">敲 1 锤</button>
+                <button id="simHammer10Btn" type="button" class="py-2 sao-btn-silver font-semibold text-xs">连敲 10 锤</button>
+                <button id="simRestoreIngotBtn" type="button" class="py-2 rounded bg-sky-50 hover:bg-sky-100 text-sky-800 font-semibold text-xs border border-sky-300 transition-all">矿石修槽 (<span id="simIngotLeft">5</span>)</button>
+              </div>
+              <button id="simForgeResetBtn" type="button" class="w-full py-1.5 sao-btn-silver text-slate-600 text-xs font-medium">重新锻造一把新武器</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= STAGE 5: AGGRO SWITCH & BOSS POISE ================= -->
+      <section id="stage-poise" class="stage-panel hidden space-y-4">
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+          <div class="xl:col-span-6 sao-panel p-5 space-y-4">
+            <div>
+              <h3 class="text-[15px] font-bold text-slate-900">头目动态韧性槽 Poise(L, p, k) 缩放器 (M-3b)</h3>
+              <p class="text-xs text-slate-600 mt-0.5">防止 48 人联合攻略队用高频多段剑技把守关头目无限硬直锁死</p>
+            </div>
+
+            <div class="grid grid-cols-3 gap-3">
+              <div>
+                <label class="text-[13px] text-slate-600 block mb-1">头目等级 <b id="poiseLvVal" class="font-mono-num text-[#c98414]">Lv.95</b></label>
+                <input id="poiseLvSlider" type="range" min="10" max="130" value="95" class="cardinal-slider" style="--pct:70.8%" />
+              </div>
+              <div>
+                <label class="text-[13px] text-slate-600 block mb-1">参战人数 <b id="poisePartyVal" class="font-mono-num text-sky-700">48 人</b></label>
+                <input id="poisePartySlider" type="range" min="1" max="48" value="48" class="cardinal-slider" style="--pct:100%" />
+              </div>
+              <div>
+                <label class="text-[13px] text-slate-600 block mb-1">已破韧次数 <b id="poiseBreakVal" class="font-mono-num text-rose-600">k = 0</b></label>
+                <input id="poiseBreakSlider" type="range" min="0" max="6" value="0" class="cardinal-slider" style="--pct:0%" />
+              </div>
+            </div>
+
+            <div class="sao-subcard p-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-slate-700">当前动态韧性上限</span>
+                <span id="poiseMaxReadout" class="font-sao text-2xl font-bold text-[#c98414]">3,558.2</span>
+              </div>
+              <div class="px-1">
+                <div class="sao-bar-track">
+                  <div id="poiseBarFill" class="sao-bar-fill bg-gradient-to-r from-[#f0b43c] via-[#d9941e] to-[#0284c7]" style="width: 75%"></div>
+                </div>
+              </div>
+              <div class="grid grid-cols-3 gap-2 text-[13px] font-mono-num text-slate-600 pt-1">
+                <div>人数倍率: <b id="poiseRaidScaleVal" class="text-sky-700">5.86x</b></div>
+                <div>耐受递增: <b id="poiseAdaptVal" class="text-amber-700">1.00x</b></div>
+                <div>崩防窗口: <b id="poiseExposedVal" class="text-rose-600">3.5s (210F)</b></div>
+              </div>
+            </div>
+
+            <div class="relative h-52 sao-subcard p-3">
+              <canvas id="poiseCurveChart"></canvas>
+            </div>
+          </div>
+
+          <div class="xl:col-span-6 sao-panel p-5 space-y-4">
+            <div>
+              <h3 class="text-[15px] font-bold text-slate-900">Switch 换手防风筝锁与尺度不变喝药嘲讽 (M-3a)</h3>
+              <p class="text-xs text-slate-600 mt-0.5">退后方同步附加重整锁，彻底封死四人四角风筝溜怪环；1F 与 100F 衰减完全一致</p>
+            </div>
+
+            <div class="sao-subcard p-4 space-y-3">
+              <div class="text-xs font-bold text-slate-800 mb-2">Switch 换手 12 秒状态时序图</div>
+              <div id="switchTimelineBars" class="space-y-3 text-[13px]"></div>
+            </div>
+
+            <div class="relative h-56 sao-subcard p-3">
+              <canvas id="potionAggroChart"></canvas>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= STAGE 6: 60Hz TACTICAL RAID SANDBOX ================= -->
+      <section id="stage-raid" class="stage-panel hidden space-y-4">
+        <div class="sao-panel p-5 space-y-4">
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-slate-300/60">
+            <div>
+              <h3 class="text-[15px] font-bold text-slate-900 flex items-center gap-2">
+                <i data-lucide="cpu" class="w-4 h-4 text-[#c98414]"></i>
+                原生 60Hz (1/60s) 帧精确实战回放沙盒
+              </h3>
+              <p class="text-xs text-slate-600 mt-0.5">45F 拔塞碎瓶 → 麻痹锁菜单 → 盾卫 Switch 全周期屏蔽 → 18F 投掷解药 → 破韧爆发 → LA 结算</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="flex items-center gap-1.5 bg-white border border-slate-300 rounded px-2.5 py-1.5 text-xs">
+                <span class="text-slate-600">楼层</span>
+                <input id="raidFloorInput" type="number" min="1" max="100" value="75" class="w-12 bg-transparent font-mono-num text-[#c98414] font-bold focus:outline-none text-center" />
+                <span class="text-slate-600">F</span>
+              </div>
+              <div class="flex items-center gap-1.5 bg-white border border-slate-300 rounded px-2.5 py-1.5 text-xs">
+                <span class="text-slate-600">Seed</span>
+                <input id="raidSeedInput" type="number" min="1" max="99999" value="2026" class="w-16 bg-transparent font-mono-num text-sky-700 font-semibold focus:outline-none text-center" />
+              </div>
+              <button id="runRaidInstantBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 sao-btn-gold font-semibold text-xs">
+                <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+                <span>即时演算 60Hz 战报</span>
+              </button>
+              <button id="playRaidAnimBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 sao-btn-silver font-semibold text-xs">
+                <i data-lucide="play" class="w-3.5 h-3.5 text-sky-600"></i>
+                <span id="playRaidAnimLabel">逐帧动画回放</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Boss SAO Slanted HP & Poise HUD -->
+          <div class="sao-subcard p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span id="raidZoneBadge" class="px-2.5 py-0.5 rounded-sm bg-slate-900 text-[#f3bc49] font-mono-num text-xs font-bold">75F · Lv.95</span>
+                <span id="raidCrystalBadge" class="px-2 py-0.5 rounded-sm bg-rose-100 text-rose-700 border border-rose-300 text-[13px] font-semibold">反水晶无效化禁区</span>
+                <span id="raidBossStatusBadge" class="px-2 py-0.5 rounded-sm bg-slate-200 text-slate-700 text-[13px] font-mono-num font-semibold">常态作战</span>
+              </div>
+              <div class="font-mono-num text-xs text-slate-600">
+                时钟: <b id="raidFrameClock" class="text-sky-700">F0000 | 0.00s</b>
+              </div>
+            </div>
+
+            <div class="space-y-2.5 px-1">
+              <div>
+                <div class="flex justify-between text-[13px] font-mono-num mb-1">
+                  <span class="font-semibold text-rose-700">守关头目 HP (15% 线触发狂暴)</span>
+                  <span id="raidBossHpText" class="text-slate-800 font-semibold">100.0%</span>
+                </div>
+                <div class="sao-bar-track h-4">
+                  <div id="raidBossHpBar" class="sao-bar-fill bg-gradient-to-r from-emerald-500 via-amber-400 to-rose-500" style="width: 100%"></div>
+                  <div id="raidEnrageMarker" class="absolute top-0 bottom-0 w-0.5 bg-slate-900 z-10" style="left: 15%"></div>
+                </div>
+              </div>
+              <div>
+                <div class="flex justify-between text-[13px] font-mono-num mb-1">
+                  <span class="font-semibold text-amber-700">动态韧性槽 Poise</span>
+                  <span id="raidBossPoiseText" class="text-slate-700">0 / 0</span>
+                </div>
+                <div class="sao-bar-track h-2.5">
+                  <div id="raidBossPoiseBar" class="sao-bar-fill bg-gradient-to-r from-amber-500 to-yellow-400" style="width: 0%"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="raidPartyGrid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3"></div>
+
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+            <div class="xl:col-span-7 sao-subcard p-4">
+              <div class="text-xs font-bold text-slate-800 mb-2.5 flex items-center justify-between">
+                <span>关键事件帧精确日志</span>
+                <span class="text-xs font-mono-num text-slate-600">1 Frame = 1/60s</span>
+              </div>
+              <div id="raidLogContainer" class="space-y-2 max-h-72 overflow-y-auto pr-1 font-mono-num text-[13px] leading-relaxed"></div>
+            </div>
+            <div class="xl:col-span-5 sao-subcard p-4 flex flex-col justify-between">
+              <div>
+                <div class="text-xs font-bold text-[#b4720c] mb-2 flex items-center gap-1.5">
+                  <i data-lucide="trophy" class="w-3.5 h-3.5"></i>
+                  战利品与 Last Attack 结算
+                </div>
+                <div id="raidLootSummary" class="space-y-2 text-xs"></div>
+              </div>
+              <div id="raidMemberLootList" class="mt-3 pt-3 border-t border-slate-200 space-y-1.5 text-[13px]"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- EXPORT MODAL -->
+  <div id="exportModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
+    <div class="sao-panel max-w-3xl w-full max-h-[86vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-300/60">
+        <div>
+          <h3 class="text-[15px] font-bold text-slate-900">导出当前调参配置</h3>
+          <p class="text-[13px] text-slate-600">直接复制回写 <code class="font-mono-num text-[#b4720c] font-semibold">project_cardinal_v7_3_gold.py</code> 或下载 JSON 配置包</p>
+        </div>
+        <button id="closeExportBtn" type="button" class="p-1.5 rounded-full hover:bg-slate-200 text-slate-600 hover:text-slate-900">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="px-5 pt-3 flex items-center gap-2">
+        <button type="button" data-expfmt="python" class="exp-fmt-btn px-3 py-1 rounded text-xs font-semibold bg-amber-100 text-amber-900 border border-amber-400">Python CardinalAxiomsV73</button>
+        <button type="button" data-expfmt="json" class="exp-fmt-btn px-3 py-1 rounded text-xs font-medium bg-white text-slate-600 border border-slate-300">JSON 配置包</button>
+      </div>
+      <div class="p-5 flex-1 overflow-hidden flex flex-col">
+        <pre id="exportCodePreview" class="flex-1 overflow-auto bg-[#0f172a] border border-slate-700 rounded-md p-4 font-mono-num text-xs text-slate-100 whitespace-pre-wrap break-words"></pre>
+      </div>
+      <div class="px-5 py-3.5 border-t border-slate-300/60 flex items-center justify-end gap-2">
+        <button id="copyExportBtn" type="button" class="px-3.5 py-1.5 sao-btn-silver text-xs font-semibold">一键复制代码</button>
+        <button id="downloadJsonBtn" type="button" class="px-3.5 py-1.5 sao-btn-gold text-xs font-semibold">下载 JSON 文件</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toastEl" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden px-5 py-2 rounded-full bg-slate-900/95 border border-[#f0b43c]/60 text-xs font-medium text-white shadow-2xl"></div>
+
+<script>
+(() => {
+  // =========================================================================
+  // 0. AMBIENT AINCRAD FLOATING POLYGON SHARDS BACKGROUND
+  // =========================================================================
+  function initAincradParticles() {
+    const canvas = document.getElementById("aincradBgCanvas");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    let w = 0, h = 0;
+    const shards = Array.from({ length: 28 }, () => ({
+      x: Math.random(), y: Math.random(),
+      r: 3 + Math.random() * 8,
+      vx: (Math.random() - 0.5) * 0.00018,
+      vy: -0.00012 - Math.random() * 0.00022,
+      rot: Math.random() * Math.PI * 2,
+      vrot: (Math.random() - 0.5) * 0.008,
+      alpha: 0.08 + Math.random() * 0.16,
+      gold: Math.random() > 0.65
+    }));
+
+    function resize() {
+      w = canvas.width = window.innerWidth;
+      h = canvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    function draw() {
+      ctx.clearRect(0, 0, w, h);
+      // Subtle geometric Aincrad compass arcs
+      ctx.save();
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.045)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(w * 0.84, h * 0.16, Math.min(w, h) * 0.34, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(w * 0.84, h * 0.16, Math.min(w, h) * 0.44, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      for (const s of shards) {
+        s.x += s.vx; s.y += s.vy; s.rot += s.vrot;
+        if (s.y < -0.05) { s.y = 1.05; s.x = Math.random(); }
+        if (s.x < -0.05) s.x = 1.05;
+        if (s.x > 1.05) s.x = -0.05;
+        ctx.save();
+        ctx.translate(s.x * w, s.y * h);
+        ctx.rotate(s.rot);
+        ctx.beginPath();
+        ctx.moveTo(0, -s.r);
+        ctx.lineTo(s.r * 0.68, 0);
+        ctx.lineTo(0, s.r);
+        ctx.lineTo(-s.r * 0.68, 0);
+        ctx.closePath();
+        ctx.fillStyle = s.gold ? `rgba(240, 180, 60, ${s.alpha})` : `rgba(186, 230, 253, ${s.alpha})`;
+        ctx.fill();
+        ctx.restore();
+      }
+      requestAnimationFrame(draw);
+    }
+    requestAnimationFrame(draw);
+  }
+
+  // =========================================================================
+  // 1. DEFAULT AXIOMS (100% Ported from Project CARDINAL v7.3 Gold Master)
+  // =========================================================================
+  const DEFAULT_AXIOMS = {
+    schema_version: "7.3.0-aincrad-gold-master",
+    fps: 60, max_player_level: 130, stat_points_per_level: 3,
+    hp_base: 260.0, hp_linear: 24.0, hp_quad: 2.02, heavy_passive_hp_bonus: 1.12,
+    atk_base_const: 10.0, atk_str_linear: 1.55, atk_lv_quad: 0.042, wpn_str_base_floor: 0.85,
+    str_toughness_dr_per_pt: 0.00014, str_toughness_dr_cap: 0.08,
+    agi_crit_base: 0.05, agi_crit_per_pt: 0.00072, agi_crit_cap: 0.35, crit_dmg_mult: 1.55,
+    agi_delay_cut_per_pt: 0.00075, agi_delay_cut_cap: 0.28,
+    agi_evasion_per_pt: 0.00068, agi_evasion_cap: 0.26,
+    k_base: 50.0, k_linear: 9.0, k_quad: 0.65,
+    dr_base_cap: 0.75, dr_overlevel_max_cap: 0.96, dr_overlevel_slope_per_lv: 0.006,
+    dr_agi_rapier: 0.26, dr_bal_swordsman: 0.42, dr_str_guardian: 0.62, dr_mob: 0.24, dr_boss: 0.42,
+    battle_healing_unlock_lv: 25, battle_healing_base_hps: 8.0, battle_healing_lv_slope: 1.00,
+    up_sharpness_atk_pct: 0.022, up_quickness_spd_pct: 0.008, up_durability_max_pct: 0.045, up_heavy_stagger_pct: 0.030,
+    max_normal_weapon_slots: 48, la_bonus_upgrade_slots: 2, max_ingot_slot_restores: 5,
+    catalyst_safe_threshold_slot: 30, forge_decay_rate: 0.0115, forge_min_prob: 0.42,
+    just_frame_window_f: 8, same_wpn_connect_cut_ratio: 0.40, cross_bridge_connect_cut_ratio: 0.65,
+    martial_bridge_cd_sec: 6.0, no_roll_cancel_threshold_f: 70, min_delay_floor_frames: 8,
+    potion_uncork_frames: 45, antidote_throw_frames: 18, crystal_cast_frames: 0, potion_drinking_vuln_mult: 1.25,
+    aggro_decay_per_sec: 0.97, potion_fixed_aggro_ratio: 0.38, potion_flash_half_life_sec: 1.00,
+    red_hp_aggro_mult: 1.40, immobilized_aggro_mult: 1.55,
+    switch_base_cloak_sec: 2.8, switch_control_buffer_sec: 0.8, switch_taunt_lead_bonus: 1.15,
+    personal_switch_cd_sec: 10.0, switch_retreat_lock_sec: 4.0,
+    ailment_adapt_step: 0.45, ailment_adapt_cap: 2.80,
+    poise_base: 180.0, poise_lv_slope: 4.5, poise_raid_exp: 0.85, poise_adapt_step: 0.35, poise_adapt_cap: 2.50,
+    poise_exposed_duration_sec: 3.5, poise_decay_per_sec: 12.0,
+    revive_shatter_window_sec: 10.0, boss_enrage_hp_ratio: 0.15, boss_enrage_atk_mult: 1.28,
+    la_combo_lock_window_sec: 0.80, la_min_contrib_ratio: 0.65, la_min_duty_ratio: 0.40,
+    raid_rare_gear_drop_count: 2, unique_echo_power_ratio: 0.88, origin_inactivity_days: 7,
+    legacy_proficiency_retain_ratio: 0.60, midboss_ttk_sec: 110.0, floor_boss_ttk_sec: 240.0
+  };
+
+  const PARAM_SCHEMA = {
+    stats: [
+      { key: "hp_quad", label: "生命二次成长系数", hint: "锚定 Lv.78 敏剑 ≈ 14,500 HP", min: 1.60, max: 2.50, step: 0.01, fmt: v => v.toFixed(2) },
+      { key: "atk_str_linear", label: "力量攻击线性系数", hint: "直接影响 STR 边际收益", min: 1.00, max: 2.40, step: 0.01, fmt: v => v.toFixed(2) },
+      { key: "wpn_str_base_floor", label: "武器力量基础下限", hint: "STR 乘区保底倍率", min: 0.60, max: 1.10, step: 0.01, fmt: v => v.toFixed(2) },
+      { key: "agi_crit_per_pt", label: "敏捷暴击成长/点", hint: "每点 AGI 提供的暴击率", min: 0.00030, max: 0.00140, step: 0.00002, fmt: v => (v * 100).toFixed(3) + "%" },
+      { key: "agi_delay_cut_per_pt", label: "敏捷减硬直成长/点", hint: "加快剑技动作周转率", min: 0.00030, max: 0.00140, step: 0.00002, fmt: v => (v * 100).toFixed(3) + "%" },
+      { key: "agi_evasion_per_pt", label: "敏捷闪避成长/点", hint: "提升有效生命乘数 EHP", min: 0.00020, max: 0.00130, step: 0.00002, fmt: v => (v * 100).toFixed(3) + "%" },
+      { key: "dr_base_cap", label: "同级物理免伤上限", hint: "标准同级战斗减伤天花板", min: 0.55, max: 0.88, step: 0.01, fmt: v => Math.round(v * 100) + "%" },
+      { key: "dr_overlevel_max_cap", label: "跨级碾压免伤上限", hint: "还原 Lv.78 站桩硬吃低层怪", min: 0.80, max: 0.99, step: 0.01, fmt: v => Math.round(v * 100) + "%" },
+      { key: "battle_healing_lv_slope", label: "战斗治疗等级斜率", hint: "Lv.78 目标 ≥ 50 HP/s", min: 0.40, max: 2.00, step: 0.05, fmt: v => v.toFixed(2) + " HP/s" }
+    ],
+    combat: [
+      { key: "just_frame_window_f", label: "蓝光连携输入窗口", hint: "硬直前蓝光精准触发帧", min: 4, max: 16, step: 1, fmt: v => v + " F" },
+      { key: "same_wpn_connect_cut_ratio", label: "同武架势截断率", hint: "同武器架势匹配收招截断", min: 0.15, max: 0.65, step: 0.01, fmt: v => Math.round(v * 100) + "%" },
+      { key: "cross_bridge_connect_cut_ratio", label: "二刀/体术桥接截断", hint: "左右互搏与下盘体术截断率", min: 0.35, max: 0.85, step: 0.01, fmt: v => Math.round(v * 100) + "%" },
+      { key: "martial_bridge_cd_sec", label: "体术桥接内置冷却", hint: "防全员每 3 秒踢空气体操", min: 0.0, max: 12.0, step: 0.5, fmt: v => v.toFixed(1) + " s" },
+      { key: "no_roll_cancel_threshold_f", label: "重硬直禁取消阈值", hint: "≥该帧数严禁翻滚与连携", min: 45, max: 120, step: 2, fmt: v => v + " F" }
+    ],
+    aggro: [
+      { key: "poise_raid_exp", label: "团本人数韧性指数", hint: "(p/6)^exp，红线需 ≥ 5.5x", min: 0.40, max: 1.20, step: 0.01, fmt: v => v.toFixed(2) },
+      { key: "poise_adapt_step", label: "每次破韧耐受递增", hint: "防止连续破韧把头目锁死", min: 0.10, max: 0.70, step: 0.05, fmt: v => "+" + Math.round(v * 100) + "%" },
+      { key: "poise_exposed_duration_sec", label: "破韧崩防暴露时长", hint: "承伤 ×1.35 / 护甲 ×0.55", min: 1.5, max: 6.0, step: 0.1, fmt: v => v.toFixed(1) + " s" },
+      { key: "potion_uncork_frames", label: "血瓶拔塞前摇帧数", hint: "期间受击碎瓶并承伤 1.25x", min: 15, max: 75, step: 1, fmt: v => v + " F" },
+      { key: "potion_flash_half_life_sec", label: "喝药嘲讽半衰期", hint: "全楼层尺度不变指数消退", min: 0.40, max: 2.50, step: 0.05, fmt: v => v.toFixed(2) + " s" },
+      { key: "personal_switch_cd_sec", label: "Switch 个人冷却", hint: "突进救援者的个人 CD", min: 4.0, max: 18.0, step: 0.5, fmt: v => v.toFixed(1) + " s" },
+      { key: "switch_retreat_lock_sec", label: "退后方再突进重整锁", hint: "封死四人四角轮换风筝环", min: 0.0, max: 8.0, step: 0.5, fmt: v => v.toFixed(1) + " s" },
+      { key: "switch_base_cloak_sec", label: "Switch 基础仇恨屏蔽", hint: "退后方基础安全喝药秒数", min: 1.0, max: 6.0, step: 0.2, fmt: v => v.toFixed(1) + " s" }
+    ],
+    forge: [
+      { key: "forge_decay_rate", label: "每阶成功率衰减步长", hint: "影响 50 槽不可逆期望(+36~41)", min: 0.0050, max: 0.0200, step: 0.0005, fmt: v => (v * 100).toFixed(2) + "%" },
+      { key: "forge_min_prob", label: "高阶成功率地板", hint: "极限高阶保底成功率", min: 0.25, max: 0.65, step: 0.01, fmt: v => Math.round(v * 100) + "%" },
+      { key: "catalyst_safe_threshold_slot", label: "防碎触媒启用阶数", hint: "≥该阶需 2.2x 触媒防碎剑", min: 15, max: 40, step: 1, fmt: v => "+" + v },
+      { key: "max_ingot_slot_restores", label: "神圣矿石最大修槽数", hint: "单把武器终身修复上限", min: 0, max: 10, step: 1, fmt: v => v + " 格" },
+      { key: "up_sharpness_atk_pct", label: "锐利(S)每阶攻击增益", hint: "单阶锋利度对白值增幅", min: 0.010, max: 0.040, step: 0.001, fmt: v => (v * 100).toFixed(1) + "%" }
+    ],
+    rules: [
+      { key: "boss_enrage_hp_ratio", label: "头目狂暴触发血线", hint: "跌入该血线拔刀切换狂暴", min: 0.05, max: 0.35, step: 0.01, fmt: v => Math.round(v * 100) + "%" },
+      { key: "boss_enrage_atk_mult", label: "狂暴期头目攻击倍率", hint: "需守住重卫举盾防秒杀红线", min: 1.05, max: 1.85, step: 0.02, fmt: v => v.toFixed(2) + "x" },
+      { key: "la_min_contrib_ratio", label: "公平 LA 综合贡献门禁", hint: "MODERN_FAIR 模式防碰瓷门槛", min: 0.25, max: 0.95, step: 0.05, fmt: v => Math.round(v * 100) + "%" },
+      { key: "unique_echo_power_ratio", label: "剑技残响被动倍率", hint: "普通玩家试炼解锁强度", min: 0.65, max: 1.00, step: 0.01, fmt: v => Math.round(v * 100) + "%" },
+      { key: "legacy_proficiency_retain_ratio", label: "黑铁宫遗物熟练继承", hint: "一命服阵亡后继者继承率", min: 0.20, max: 0.90, step: 0.05, fmt: v => Math.round(v * 100) + "%" }
+    ]
+  };
+
+  const WEAPON_TREE_SCALING = {
+    RAPIER: ["细剑", 0.12, 0.25],
+    ONE_HAND_SWORD: ["单手直剑", 0.22, 0.35],
+    DUAL_BLADES: ["二刀流", 0.24, 0.38],
+    POLEARM: ["长柄枪", 0.26, 0.42],
+    MARTIAL_ARTS: ["体术格斗", 0.28, 0.35],
+    WARHAMMER: ["单手战锤", 0.36, 0.56],
+    TWO_HAND_AXE: ["双手巨斧", 0.40, 0.62]
+  };
+
+  const ECOLOGY_TEMPLATES = [
+    ["BEAST_KOBOLD", 1.30, 1.05, 0.85, 5, 7, "BLEED"],
+    ["TAURUS_BRUTE", 1.05, 1.30, 0.90, 8, 9, "STUN"],
+    ["INSECT_CHITIN", 0.60, 1.25, 1.30, 6, 7, "PARALYSIS"],
+    ["GOLEM_MINERAL", 0.45, 0.50, 1.45, 9, 10, "STUN"],
+    ["UNDEAD_REAPER", 0.55, 0.45, 1.40, 7, 9, "DEADLY_POISON"],
+    ["DEMON_GENERAL", 1.10, 1.15, 1.05, 9, 10, "BLEED"]
+  ];
+
+  const AILMENTS_DB = {
+    PARALYSIS: { id: "PARALYSIS", name: "神经麻痹", base: 100, lv: 2.4, strW: 0.15, agiW: 0.45, decay: 6.0, dur: 5.0, menuLock: true, actDis: true, drain: 0.0, vuln: 1.20 },
+    STUN: { id: "STUN", name: "震荡眩晕", base: 115, lv: 2.8, strW: 0.50, agiW: 0.10, decay: 9.0, dur: 3.5, menuLock: true, actDis: true, drain: 0.0, vuln: 1.25 },
+    DEADLY_POISON: { id: "DEADLY_POISON", name: "腐心猛毒", base: 120, lv: 2.5, strW: 0.25, agiW: 0.35, decay: 5.0, dur: 8.0, menuLock: false, actDis: false, drain: 0.035, vuln: 1.05 },
+    BLEED: { id: "BLEED", name: "动脉出血", base: 105, lv: 2.3, strW: 0.40, agiW: 0.20, decay: 7.0, dur: 6.0, menuLock: false, actDis: false, drain: 0.028, vuln: 1.10 }
+  };
+
+  const SWORD_SKILLS_DB = [
+    ["SS_1H_01_SLANT","ONE_HAND_SWORD","T1","A_CONNECT","斜斩",1,10,"SLASH",1,1.75,2.5,8,14,18,"RIGHT","LOW",12,1,0.00,1.00,"NONE",0],
+    ["SS_1H_02_VERTICAL","ONE_HAND_SWORD","T1","B_TACTICAL","垂直斩",1,30,"SLASH",1,1.90,3.0,10,16,22,"HIGH","LOW",18,1,0.00,1.15,"STUN",12],
+    ["SS_1H_03_RAGE_SPIKE","ONE_HAND_SWORD","T1","A_CONNECT","愤怒刺击",3,80,"PIERCE",1,2.05,4.5,10,18,24,"LOW","THRUST",14,1,0.05,1.05,"NONE",0],
+    ["SS_1H_04_VERTICAL_ARC","ONE_HAND_SWORD","T2","A_CONNECT","垂直弧形斩",10,160,"SLASH",2,2.45,5.5,11,26,30,"LOW","HIGH",20,2,0.00,1.10,"NONE",0],
+    ["SS_1H_05_SONIC_LEAP","ONE_HAND_SWORD","T2","B_TACTICAL","音速冲击",15,240,"SLASH",1,2.70,8.0,14,24,36,"HIGH","LOW",32,2,0.10,1.35,"STUN",18],
+    ["SS_1H_06_SPINNING_SHIELD","ONE_HAND_SWORD","T2","B_TACTICAL","旋转盾",25,320,"SLASH",2,1.60,12.0,6,36,20,"LEFT","RIGHT",25,3,0.00,3.20,"STUN",15],
+    ["SS_1H_07_SHARP_NAIL","ONE_HAND_SWORD","T3","A_CONNECT","锐爪",32,400,"SLASH",3,3.30,7.5,12,42,42,"RIGHT","LEFT",28,3,0.00,1.20,"BLEED",22],
+    ["SS_1H_08_HORIZ_SQUARE","ONE_HAND_SWORD","T3","C_BURST","水平四方斩",42,520,"SLASH",4,3.90,9.0,14,54,52,"LEFT","RIGHT",36,4,0.05,1.25,"NONE",0],
+    ["SS_1H_09_VORPAL_STRIKE","ONE_HAND_SWORD","T4","B_TACTICAL","夺命击",60,680,"PIERCE",1,5.40,14.0,22,16,78,"THRUST","THRUST",55,6,0.25,1.55,"BLEED",30],
+    ["SS_1H_10_HOWLING_OCTAVE","ONE_HAND_SWORD","T4","C_BURST","咆哮八音符",72,800,"SLASH",8,7.20,18.0,16,96,88,"LOW","HIGH",62,8,0.10,1.50,"BLEED",35],
+    ["SS_1H_11_NOVA_ASCENSION","ONE_HAND_SWORD","T5","C_BURST","新星升天",88,950,"SLASH",10,9.80,24.0,18,120,105,"HIGH","THRUST",85,10,0.15,1.65,"BLEED",45],
+    ["SS_RP_01_LINEAR","RAPIER","T1","A_CONNECT","线性攻击",1,10,"PIERCE",1,1.70,2.0,5,10,13,"THRUST","THRUST",10,2,0.05,0.90,"NONE",0],
+    ["SS_RP_02_PARALLEL_STING","RAPIER","T1","A_CONNECT","平行刺击",5,90,"PIERCE",2,2.25,3.5,6,18,18,"THRUST","LEFT",14,2,0.08,0.95,"BLEED",14],
+    ["SS_RP_03_SWEEP","RAPIER","T2","B_TACTICAL","流击斩",12,180,"SLASH",1,1.95,7.0,4,16,16,"LEFT","RIGHT",28,3,0.00,0.85,"NONE",0],
+    ["SS_RP_04_SHOOTING_STAR","RAPIER","T2","B_TACTICAL","流星",20,280,"PIERCE",1,2.60,6.5,8,16,26,"RIGHT","THRUST",22,3,0.10,1.10,"NONE",0],
+    ["SS_RP_05_TRIANGULAR","RAPIER","T3","A_CONNECT","三角刺击",35,420,"PIERCE",3,3.20,6.0,8,30,28,"LEFT","THRUST",24,4,0.08,1.05,"BLEED",20],
+    ["SS_RP_06_QUADRUPLE_PAIN","RAPIER","T3","B_TACTICAL","四重痛楚",48,560,"PIERCE",4,4.05,8.5,9,40,36,"THRUST","LOW",40,5,0.12,1.20,"PARALYSIS",28],
+    ["SS_RP_07_FLASH_PENETRATOR","RAPIER","T4","B_TACTICAL","闪光穿刺",62,700,"PIERCE",1,5.10,13.0,15,12,56,"LOW","THRUST",46,8,0.30,1.35,"STUN",25],
+    ["SS_RP_08_CRUCIFIXION","RAPIER","T4","C_BURST","十字苦刑",70,780,"PIERCE",6,6.10,15.0,10,64,58,"THRUST","HIGH",52,9,0.15,1.30,"BLEED",30],
+    ["SS_RP_09_STAR_SPLASH","RAPIER","T4","C_BURST","星屑飞溅",75,860,"PIERCE",8,7.80,17.0,11,78,64,"HIGH","THRUST",60,12,0.18,1.40,"BLEED",35],
+    ["SS_RP_10_MOTHERS_ROSARIO","RAPIER","T5","C_BURST","圣母圣咏",95,980,"PIERCE",11,12.60,26.0,12,116,80,"THRUST","HIGH",92,18,0.25,1.60,"BLEED",50],
+    ["SS_DB_01_DOUBLE_CIRCULAR","DUAL_BLADES","T3","A_CONNECT","双重扇形斩",50,10,"SLASH",2,3.10,5.0,9,22,26,"FLOW","HIGH",26,4,0.08,1.25,"BLEED",18],
+    ["SS_DB_02_CROSS_BLOCK","DUAL_BLADES","T3","B_TACTICAL","十字格挡",50,150,"SLASH",1,2.40,10.0,3,30,20,"FLOW","LEFT",42,6,0.00,2.40,"STUN",25],
+    ["SS_DB_03_END_REVOLVER","DUAL_BLADES","T4","A_CONNECT","终结回旋斩",58,350,"SLASH",6,5.20,11.0,12,52,54,"LEFT","FLOW",45,8,0.10,1.35,"BLEED",28],
+    ["SS_DB_04_NIGHTMARE_RAIN","DUAL_BLADES","T4","B_TACTICAL","梦魇落雨斩",66,580,"SLASH",12,8.90,16.0,14,108,96,"HIGH","LOW",75,14,0.15,1.55,"BLEED",40],
+    ["SS_DB_05_STARBURST_STREAM","DUAL_BLADES","T4","C_BURST","星爆气流斩",74,780,"SLASH",16,11.80,22.0,16,168,156,"LOW","FLOW",95,18,0.18,1.70,"BLEED",55],
+    ["SS_DB_06_THE_ECLIPSE","DUAL_BLADES","T5","C_BURST","日蚀",85,960,"SLASH",27,14.80,30.0,20,216,186,"FLOW","THRUST",125,24,0.22,1.95,"BLEED",70],
+    ["SS_AX_01_WHIRLWIND","TWO_HAND_AXE","T2","A_CONNECT","巨斧·旋风斩",10,120,"SLASH",2,2.85,7.0,18,28,38,"LEFT","RIGHT",44,3,0.12,1.40,"BLEED",20],
+    ["SS_AX_02_GUILLOTINE","TWO_HAND_AXE","T4","B_TACTICAL","巨斧·断头台",50,620,"BLUNT",1,6.30,15.0,26,20,82,"HIGH","LOW",88,7,0.30,1.75,"STUN",45],
+    ["SS_HM_01_IRON_CRASH","WARHAMMER","T1","A_CONNECT","战锤·碎岩击",1,20,"BLUNT",1,2.15,4.0,14,18,28,"HIGH","LOW",36,2,0.18,1.30,"STUN",25],
+    ["SS_HM_02_METEOR_FALL","WARHAMMER","T4","C_BURST","战锤·陨星坠",60,700,"BLUNT",3,7.60,17.0,22,48,86,"LOW","LOW",98,8,0.35,1.80,"STUN",55],
+    ["SS_PL_01_SPIRAL_LANCE","POLEARM","T2","A_CONNECT","长枪·螺旋突",8,110,"PIERCE",2,2.55,5.5,11,24,28,"THRUST","LEFT",28,2,0.15,1.15,"NONE",0],
+    ["SS_PL_02_GRAND_CROSS","POLEARM","T3","B_TACTICAL","长枪·大十字封截",38,450,"SLASH",2,3.65,9.5,13,34,40,"LEFT","RIGHT",48,4,0.12,1.65,"STUN",30],
+    ["SS_MA_01_FLASH_KICK","MARTIAL_ARTS","T1","A_CONNECT","体术·闪踢桥接",2,50,"BLUNT",1,1.45,6.0,5,10,8,"LOW","RIGHT",22,0,0.10,1.05,"STUN",20],
+    ["SS_MA_02_METEOR_BREAK","MARTIAL_ARTS","T3","B_TACTICAL","体术·流星碎破",30,380,"BLUNT",3,3.40,9.0,8,28,22,"LEFT","LOW",45,0,0.25,1.25,"STUN",35]
+  ].map(s => ({
+    ss_id: s[0], weapon_tree: s[1], tier: s[2], branch_track: s[3], name_cn: s[4],
+    unlock_floor: s[5], unlock_prof: s[6], phys_attr: s[7], hits: s[8], dmg_mult: s[9],
+    recast_cd_sec: s[10], startup_f: s[11], active_f: s[12], base_delay_f: s[13],
+    start_stance: s[14], end_stance: s[15], stagger_val: s[16], durability_cost: s[17],
+    armor_pen_pct: s[18], aggro_mult: s[19], ailment_type: s[20], ailment_buildup: s[21]
+  }));
+
+  const SKILLS_MAP = Object.fromEntries(SWORD_SKILLS_DB.map(s => [s.ss_id, s]));
+
+  // =========================================================================
+  // 2. ENGINE STATE
+  // =========================================================================
+  let ax = { ...DEFAULT_AXIOMS };
+  let appState = {
+    activeGroup: "stats",
+    activeStage: "overview",
+    activeCurve: "power",
+    activeZoneScope: "ground",
+    laMode: "CANON_BEATER",
+    deathMode: "IRONMAN_LEGACY_ECHO",
+    balFloor: 75,
+    balWeapon: "ONE_HAND_SWORD",
+    balSplit: 50,
+    skillA: "SS_1H_01_SLANT",
+    skillB: "SS_MA_01_FLASH_KICK",
+    forgeTotalSlots: 50,
+    poiseLv: 95,
+    poiseParty: 48,
+    poiseBreaks: 0,
+    exportFmt: "python"
+  };
+
+  let forgeSim = {
+    slots: Array(50).fill("empty"),
+    plus: 0, used: 0, shattered: false, ingotsLeft: 5,
+    log: "点击下方按钮开始锤炼你的阐释者 / 逐暗者。"
+  };
+
+  let charts = { zones: null, balance: null, forge: null, poise: null, potion: null };
+  let raidAnimTimer = null;
+  let lastRaidResult = null;
+
+  function createRng(seed) {
+    let a = seed >>> 0;
+    return function() {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // =========================================================================
+  // 3. CARDINAL v7.3 MATHEMATICAL ENGINE
+  // =========================================================================
+  function recommendedLevel(idx, isUnder = false) {
+    const lv = isUnder ? Math.round(24 + 11.55 * (idx - 1)) : Math.round(8 + 1.17 * (idx - 1));
+    return Math.min(ax.max_player_level, lv);
+  }
+  function battleHealingHps(lv) {
+    if (lv < ax.battle_healing_unlock_lv) return 0.0;
+    return Number((ax.battle_healing_base_hps + (lv - ax.battle_healing_unlock_lv) * ax.battle_healing_lv_slope).toFixed(2));
+  }
+  function armorK(lv) { return ax.k_base + ax.k_linear * lv + ax.k_quad * lv * lv; }
+  function armorForDr(lv, dr) { return Math.round(armorK(lv) * dr / (1.0 - dr)); }
+  function mitigation(armor, attackerLv, defenderLv = null, baseCap = null) {
+    if (armor <= 0) return 0.0;
+    let cap = baseCap === null ? ax.dr_base_cap : baseCap;
+    if (defenderLv !== null && defenderLv > attackerLv) {
+      cap = Math.min(ax.dr_overlevel_max_cap, cap + (defenderLv - attackerLv) * ax.dr_overlevel_slope_per_lv);
+    }
+    return Math.min(cap, armor / (armor + armorK(attackerLv)));
+  }
+
+  function calcCombatantSheet(lv, strPt, agiPt, wpnCraftedBase, weaponTree = "ONE_HAND_SWORD", baseArmorDr = ax.dr_bal_swordsman, qSlots = 0) {
+    const [, strGamma, reqShare] = WEAPON_TREE_SCALING[weaponTree] || ["单手直剑", 0.22, 0.35];
+    const totPts = 20 + lv * ax.stat_points_per_level;
+    const minStrReq = reqShare >= 0.50 ? Math.round(totPts * reqShare) : 0;
+    const underStrPenalty = minStrReq > 0 && strPt < minStrReq;
+    const bareAtk = ax.atk_base_const + ax.atk_str_linear * strPt + ax.atk_lv_quad * lv * lv;
+    const strWpnMult = ax.wpn_str_base_floor + strGamma * (strPt / (80.0 + lv * 1.45));
+    let totalAtk = bareAtk + wpnCraftedBase * strWpnMult;
+    if (underStrPenalty) totalAtk *= 0.55;
+    const strDrBonus = Math.min(ax.str_toughness_dr_cap, strPt * ax.str_toughness_dr_per_pt);
+    const effDr = Math.min(ax.dr_base_cap, baseArmorDr + strDrBonus);
+    const critRate = Math.min(ax.agi_crit_cap, ax.agi_crit_base + agiPt * ax.agi_crit_per_pt);
+    const delayCut = Math.min(ax.agi_delay_cut_cap, agiPt * ax.agi_delay_cut_per_pt + qSlots * ax.up_quickness_spd_pct);
+    const evasion = underStrPenalty ? 0.0 : Math.min(ax.agi_evasion_cap, agiPt * ax.agi_evasion_per_pt);
+    const critMult = 1.0 + critRate * (ax.crit_dmg_mult - 1.0);
+    const cycleMult = 1.0 / (0.50 + 0.50 * (1.0 - delayCut));
+    const ehpMult = 1.0 / Math.max(0.10, (1.0 - effDr) * (1.0 - evasion));
+    return {
+      total_atk: Number(totalAtk.toFixed(2)), eff_dr: Number(effDr.toFixed(4)),
+      crit_rate: Number(critRate.toFixed(4)), delay_cut: Number(delayCut.toFixed(4)),
+      evasion: Number(evasion.toFixed(4)), min_str_req: minStrReq,
+      under_str_penalty: underStrPenalty, cpi: totalAtk * critMult * cycleMult * ehpMult
+    };
+  }
+
+  function forgeStepSuccessProb(targetPlus) {
+    return Number(Math.max(ax.forge_min_prob, 0.99 - ax.forge_decay_rate * (targetPlus - 1)).toFixed(4));
+  }
+
+  function calcForgeDistribution(totalSlots, extraIngots = 0) {
+    const maxCap = Math.max(1, totalSlots);
+    const totalRolls = totalSlots + Math.min(ax.max_ingot_slot_restores, extraIngots);
+    let dp = new Array(maxCap + 1).fill(0.0);
+    dp[0] = 1.0;
+    for (let r = 0; r < totalRolls; r++) {
+      const nxt = new Array(maxCap + 1).fill(0.0);
+      for (let k = 0; k < maxCap; k++) {
+        if (dp[k] <= 0) continue;
+        const p = forgeStepSuccessProb(k + 1);
+        nxt[k + 1] += dp[k] * p;
+        nxt[k] += dp[k] * (1.0 - p);
+      }
+      nxt[maxCap] += dp[maxCap];
+      dp = nxt;
+    }
+    let expVal = 0;
+    for (let k = 0; k <= maxCap; k++) expVal += k * dp[k];
+    return { expected: Number(expVal.toFixed(2)), dp };
+  }
+
+  function calcBossMaxPoise(bossLv, partySize, breakCount = 0) {
+    const base = ax.poise_base + ax.poise_lv_slope * bossLv;
+    const raidScale = Math.pow(Math.max(1.0, partySize / 6.0), ax.poise_raid_exp);
+    const adapt = Math.min(ax.poise_adapt_cap, 1.0 + breakCount * ax.poise_adapt_step);
+    return { maxPoise: Number((base * raidScale * adapt).toFixed(1)), raidScale: Number(raidScale.toFixed(2)), adapt: Number(adapt.toFixed(2)) };
+  }
+
+  function scaleBossHpForParty(base6pHp, partySize) {
+    const p = Math.max(1, Math.min(48, partySize));
+    const scale = p === 1 ? 0.28 : (p <= 6 ? 0.28 + (p - 1) * (0.72 / 5.0) : 1.0 + (p - 6) * 0.115);
+    return Math.round((base6pHp * scale) / 100) * 100;
+  }
+
+  function calcAilmentThreshold(ailmentId, lv, strPt, agiPt, procCount = 0) {
+    const sp = AILMENTS_DB[ailmentId];
+    const raw = sp.base + sp.lv * lv + sp.strW * strPt + sp.agiW * agiPt;
+    return Math.round(raw * Math.min(ax.ailment_adapt_cap, 1.0 + procCount * ax.ailment_adapt_step));
+  }
+
+  function buildZoneRow(idx, isUnder = false, forgeCache = {}) {
+    const zoneId = isUnder ? `B${idx}` : `${idx}F`;
+    const recLv = recommendedLevel(idx, isUnder);
+    const effFloor = isUnder ? Math.min(100, idx * 10 + 5) : idx;
+    const hpStriker = Math.round(ax.hp_base + ax.hp_linear * recLv + ax.hp_quad * recLv * recLv);
+    const hpGuardian = Math.round(hpStriker * ax.heavy_passive_hp_bonus);
+    const pts = 20 + recLv * ax.stat_points_per_level;
+    const bStr = Math.round(pts * 0.50), bAgi = pts - bStr;
+    const sStr = Math.round(pts * 0.36), sAgi = pts - sStr;
+    const gStr = Math.round(pts * 0.78), gAgi = pts - gStr;
+    const slotsNormal = Math.min(ax.max_normal_weapon_slots, Math.round(6 + 0.425 * (effFloor - 1)));
+    const slotsLaUnique = Math.min(50, slotsNormal + ax.la_bonus_upgrade_slots);
+    const cacheKey = `${slotsNormal}_0`;
+    if (!(cacheKey in forgeCache)) forgeCache[cacheKey] = calcForgeDistribution(slotsNormal, 0).expected;
+    const expPlusNormal = forgeCache[cacheKey];
+    const sSlots = Math.round(expPlusNormal * 0.55);
+    const qSlots = Math.round(expPlusNormal * 0.25);
+
+    const bareRef = ax.atk_base_const + ax.atk_str_linear * bStr + ax.atk_lv_quad * recLv * recLv;
+    const wpnRaw = Math.max(22, Math.round(bareRef * 1.95));
+    const wpnCrafted = wpnRaw * 1.12 * (1.0 + sSlots * ax.up_sharpness_atk_pct);
+    const balSheet = calcCombatantSheet(recLv, bStr, bAgi, wpnCrafted, "ONE_HAND_SWORD", ax.dr_bal_swordsman, qSlots);
+    const stdAtk = Math.round(balSheet.total_atk);
+
+    let eco;
+    if (isUnder && idx === 10) eco = ECOLOGY_TEMPLATES[4];
+    else if (!isUnder && idx === 75) eco = ECOLOGY_TEMPLATES[4];
+    else if (!isUnder && [25, 50, 74, 100].includes(idx)) eco = ECOLOGY_TEMPLATES[5];
+    else eco = ECOLOGY_TEMPLATES[(idx - 1) % ECOLOGY_TEMPLATES.length];
+
+    const [ecoId, mSlash, mPierce, mBlunt, , , bossAilment] = eco;
+    const bossArmor = armorForDr(recLv, ax.dr_boss);
+    const effDrBoss = mitigation(Math.round(bossArmor * 0.92), recLv, recLv);
+    const critFactor = 1.0 + balSheet.crit_rate * (ax.crit_dmg_mult - 1.0);
+    const singleDps = stdAtk * (1.0 - effDrBoss) * 1.36 * critFactor / (1.0 - balSheet.delay_cut * 0.35);
+    const midbossHp6p = Math.max(16000, Math.round((singleDps * 5.20 * ax.midboss_ttk_sec) / 100) * 100);
+    const raidPlayers = recLv < 30 ? 24 : (recLv < 80 ? 36 : 48);
+    const isGate = (!isUnder && [25, 50, 75, 100].includes(idx)) || (isUnder && idx === 10);
+    const floorBossHpRaid = Math.max(65000, Math.round((scaleBossHpForParty(midbossHp6p, raidPlayers) * (ax.floor_boss_ttk_sec / ax.midboss_ttk_sec)) / 100) * 100);
+    const raidPoiseInit = calcBossMaxPoise(recLv, raidPlayers, 0).maxPoise;
+
+    const progress = Math.min(1.0, Math.max(0.0, (recLv - 8) / 120.0));
+    const bossHitRatio = (0.18 + 0.12 * Math.pow(progress, 0.85)) * (isGate ? 1.12 : 1.0);
+    const bossAtk = Math.round((hpStriker * bossHitRatio) / (1.0 - ax.dr_agi_rapier));
+    const mobAtk = Math.round(bossAtk * 0.34);
+    const bossGuardianUltBlocked = Math.round(bossAtk * ax.boss_enrage_atk_mult * (1.0 - ax.dr_str_guardian) * 3.60 * 0.52);
+
+    const paraResStriker = calcAilmentThreshold("PARALYSIS", recLv, sStr, sAgi);
+    const mobCor = Math.round(15 + 5.0 * recLv + 0.38 * recLv * recLv);
+    const grossHourlyCor = mobCor * 90;
+    const totalHourlySink = Math.round(mobCor * 8.5) + Math.round(mobCor * 2.4) * 9 + Math.round(mobCor * (24.0 + 14.0 * progress));
+
+    return {
+      zone_id: zoneId, rec_clear_lv: recLv, ecology_id: ecoId, boss_primary_ailment: bossAilment,
+      boss_ailment_buildup_hit: Math.round(paraResStriker * 0.42),
+      dmg_mult_slash: mSlash, dmg_mult_pierce: mPierce, dmg_mult_blunt: mBlunt,
+      crystal_invalid_zone: (!isUnder && (idx >= 74 || idx === 25 || idx === 50)) || (isUnder && idx >= 5),
+      hp_striker: hpStriker, hp_guardian: hpGuardian, battle_healing_hps: battleHealingHps(recLv),
+      striker_str: sStr, striker_agi: sAgi, guardian_str: gStr, guardian_agi: gAgi,
+      striker_evasion_pct: Number((Math.min(ax.agi_evasion_cap, sAgi * ax.agi_evasion_per_pt) * 100).toFixed(1)),
+      striker_crit_pct: Number((Math.min(ax.agi_crit_cap, ax.agi_crit_base + sAgi * ax.agi_crit_per_pt) * 100).toFixed(1)),
+      std_master_total_atk: stdAtk, wpn_normal_max_slots: slotsNormal, la_unique_weapon_slots: slotsLaUnique,
+      midboss_hp_6p: midbossHp6p, floor_boss_hp_raid: floorBossHpRaid, raid_boss_initial_poise: raidPoiseInit,
+      mob_atk: mobAtk, boss_atk: bossAtk, boss_armor: bossArmor, boss_dmg_guardian_ult_blocked: bossGuardianUltBlocked,
+      economy_sink_ratio: Number((totalHourlySink / Math.max(1, grossHourlyCor)).toFixed(3))
+    };
+  }
+
+  function buildAllZones() {
+    const forgeCache = {};
+    const ground = [];
+    for (let i = 1; i <= 100; i++) ground.push(buildZoneRow(i, false, forgeCache));
+    const under = [];
+    for (let b = 1; b <= 10; b++) under.push(buildZoneRow(b, true, forgeCache));
+    return { ground, under, all: [...ground, ...under] };
+  }
+
+  function evaluateConnectPair(s1, s2) {
+    const grounded = new Set(["LOW", "LEFT", "RIGHT"]);
+    if (s1.ss_id === s2.ss_id) return { ok: false, reason: "同一剑技不可自我连携", cut: 0, cd: 0 };
+    if (s1.branch_track === "C_BURST") return { ok: false, reason: `铁律拦截：${s1.name_cn} 属于 C 轨爆发奥义，严禁向下连携截断后摇！`, cut: 0, cd: 0 };
+    if (s1.base_delay_f >= ax.no_roll_cancel_threshold_f) return { ok: false, reason: `铁律拦截：${s1.name_cn} 基础硬直 ${s1.base_delay_f}F ≥ ${ax.no_roll_cancel_threshold_f}F 重硬直红线，严禁取消！`, cut: 0, cd: 0 };
+    const sameTree = s1.weapon_tree === s2.weapon_tree;
+    const isDualBridge = (s1.weapon_tree === "DUAL_BLADES" || s2.weapon_tree === "DUAL_BLADES") && ["ONE_HAND_SWORD", "DUAL_BLADES"].includes(s1.weapon_tree) && ["ONE_HAND_SWORD", "DUAL_BLADES"].includes(s2.weapon_tree);
+    const isMartialBridge = (s1.weapon_tree === "MARTIAL_ARTS") !== (s2.weapon_tree === "MARTIAL_ARTS");
+    if (!(sameTree || isDualBridge || isMartialBridge)) return { ok: false, reason: "跨武器树不兼容（仅限同武器、二刀/直剑互搏、或近身下盘体术桥接）", cut: 0, cd: 0 };
+    if (isDualBridge) {
+      const ok = s1.end_stance === s2.start_stance || s1.end_stance === "FLOW" || s2.start_stance === "FLOW" || (s1.weapon_tree === "ONE_HAND_SWORD" && s2.weapon_tree === "DUAL_BLADES");
+      return ok ? { ok: true, reason: `二刀流左右互搏连携成立！截断 ${Math.round(ax.cross_bridge_connect_cut_ratio * 100)}% 收招硬直`, cut: ax.cross_bridge_connect_cut_ratio, cd: 0 }
+        : { ok: false, reason: `架势不衔接：${s1.end_stance} → ${s2.start_stance}`, cut: 0, cd: 0 };
+    }
+    if (isMartialBridge) {
+      return (grounded.has(s1.end_stance) && grounded.has(s2.start_stance))
+        ? { ok: true, reason: `下盘体术桥接成立！截断 ${Math.round(ax.cross_bridge_connect_cut_ratio * 100)}% 硬直（触发 ${ax.martial_bridge_cd_sec.toFixed(1)}s 内置冷却）`, cut: ax.cross_bridge_connect_cut_ratio, cd: ax.martial_bridge_cd_sec }
+        : { ok: false, reason: `M-2 铁律拦截：严禁从 HIGH(腾空) 或 THRUST(远距突刺) 半空踢腿！（${s1.end_stance} → ${s2.start_stance}）`, cut: 0, cd: 0 };
+    }
+    return s1.end_stance === s2.start_stance
+      ? { ok: true, reason: `同武器精准架势匹配 (${s1.end_stance})！截断 ${Math.round(ax.same_wpn_connect_cut_ratio * 100)}% 硬直`, cut: ax.same_wpn_connect_cut_ratio, cd: 0 }
+      : { ok: false, reason: `同武器架势错位：结束架势 ${s1.end_stance} ≠ 下一招起手架势 ${s2.start_stance}`, cut: 0, cd: 0 };
+  }
+
+  function buildConnectEdges() {
+    const edges = [];
+    for (const s1 of SWORD_SKILLS_DB) {
+      for (const s2 of SWORD_SKILLS_DB) {
+        const res = evaluateConnectPair(s1, s2);
+        if (res.ok) edges.push({ from: s1.ss_id, to: s2.ss_id, cut: res.cut, cd: res.cd, saved: Math.round(s1.base_delay_f * res.cut) });
+      }
+    }
+    return edges;
+  }
+
+  function solvePrdConstantC(targetProb) {
+    let low = 0.0001, high = 1.0;
+    for (let i = 0; i < 32; i++) {
+      const mid = (low + high) * 0.5;
+      let survive = 1.0, expectedN = 0.0, n = 1;
+      while (survive > 1e-9 && n <= 2000) {
+        const pn = Math.min(1.0, n * mid);
+        expectedN += n * survive * pn;
+        survive *= (1.0 - pn);
+        n++;
+      }
+      if ((1.0 / expectedN) < targetProb) low = mid; else high = mid;
+    }
+    return Number(((low + high) * 0.5).toFixed(6));
+  }
+
+  function runCardinalAudit(zonesData, edges) {
+    const checks = [];
+    const hp78 = Math.round(ax.hp_base + ax.hp_linear * 78 + ax.hp_quad * 78 * 78);
+    checks.push({ id: 1, name: "Lv.78 敏剑生命锚点", pass: Math.abs(hp78 - 14500) <= 150, detail: `${hp78.toLocaleString()} HP (目标 14,500 ±150)`, group: "stats" });
+
+    const baseSh = calcCombatantSheet(95, 152, 153, 1760, "ONE_HAND_SWORD", ax.dr_bal_swordsman);
+    const strSh = calcCombatantSheet(95, 252, 153, 1760, "ONE_HAND_SWORD", ax.dr_bal_swordsman);
+    const agiSh = calcCombatantSheet(95, 152, 253, 1760, "ONE_HAND_SWORD", ax.dr_bal_swordsman);
+    const strGain = strSh.cpi / baseSh.cpi, agiGain = agiSh.cpi / baseSh.cpi, mRatio = strGain / agiGain;
+    const lowHammer = calcCombatantSheet(95, 60, 245, 1760, "WARHAMMER", ax.dr_bal_swordsman);
+    checks.push({ id: 2, name: "M-1 双维边际战力配平", pass: mRatio >= 0.95 && mRatio <= 1.05 && lowHammer.under_str_penalty, detail: `75F 增益比 ${mRatio.toFixed(4)} (安全带 0.95~1.05)`, group: "stats" });
+
+    const z4 = zonesData.ground[3];
+    const dr4f = mitigation(armorForDr(78, ax.dr_bal_swordsman), z4.rec_clear_lv, 78);
+    const mobDps4f = (z4.mob_atk * (1.0 - dr4f)) / 2.0;
+    const bh78 = battleHealingHps(78);
+    checks.push({ id: 3, name: "跨级防御与战斗治疗名场面", pass: dr4f >= 0.88 && bh78 * 10 >= 500 && bh78 > mobDps4f * 3.0, detail: `4F 免伤 ${(dr4f * 100).toFixed(1)}% · 回血 ${bh78} HP/s`, group: "stats" });
+
+    checks.push({ id: 4, name: "M-2 连携拓扑与体术门禁", pass: ax.martial_bridge_cd_sec >= 3.0 && ax.no_roll_cancel_threshold_f <= 80 && edges.length > 0, detail: `${edges.length} 条合法边 · 体术 CD ${ax.martial_bridge_cd_sec.toFixed(1)}s`, group: "combat" });
+    checks.push({ id: 5, name: "M-3a 四人风筝溜怪环拦截", pass: ax.switch_retreat_lock_sec >= 3.0 && ax.personal_switch_cd_sec >= 6.0, detail: `退后重整锁 ${ax.switch_retreat_lock_sec.toFixed(1)}s · 冷却 ${ax.personal_switch_cd_sec.toFixed(1)}s`, group: "aggro" });
+    const effCloak = Math.max(ax.switch_base_cloak_sec, 5.0 + ax.switch_control_buffer_sec);
+    checks.push({ id: 6, name: "麻痹 5.0s 全周期屏蔽覆盖", pass: effCloak >= 5.0 && ax.switch_base_cloak_sec >= 2.0, detail: `实际屏蔽 ${effCloak.toFixed(1)}s (基础 ${ax.switch_base_cloak_sec.toFixed(1)}s)`, group: "aggro" });
+
+    const p6 = calcBossMaxPoise(95, 6, 0).maxPoise, p48 = calcBossMaxPoise(95, 48, 0).maxPoise, pRatio = p48 / p6;
+    checks.push({ id: 7, name: "M-3b 团本头目动态韧性缩放", pass: pRatio >= 5.5, detail: `48人/6人 = ${pRatio.toFixed(2)}x (红线 ≥ 5.50x)`, group: "aggro" });
+    checks.push({ id: 8, name: "尺度不变喝药嘲讽衰减", pass: ax.potion_flash_half_life_sec >= 0.5 && ax.potion_flash_half_life_sec <= 2.0, detail: `半衰期 ${ax.potion_flash_half_life_sec.toFixed(2)}s (1F ≡ 100F)`, group: "aggro" });
+    checks.push({ id: 9, name: "真伤致死与 10s 还魂窗", pass: ax.revive_shatter_window_sec >= 8.0 && ax.revive_shatter_window_sec <= 15.0, detail: `破碎窗 ${ax.revive_shatter_window_sec.toFixed(1)}s · 遗产继承 ${Math.round(ax.legacy_proficiency_retain_ratio * 100)}%`, group: "rules" });
+
+    const exp50 = calcForgeDistribution(50, 0).expected;
+    checks.push({ id: 10, name: "M-4a 50 槽不可逆锻造收敛", pass: exp50 >= 36.0 && exp50 <= 41.0, detail: `自然期望 +${exp50} (平衡区间 36~41)`, group: "forge" });
+
+    const hardPity = Math.floor((1.0 / solvePrdConstantC(0.05)) + 0.999);
+    checks.push({ id: 11, name: "防碰瓷 LA 门禁与 PRD 保底", pass: ax.la_min_contrib_ratio >= 0.50 && hardPity >= 150 && hardPity <= 300, detail: `贡献门禁 ${Math.round(ax.la_min_contrib_ratio * 100)}% · 矿石保底 ${hardPity} 次`, group: "rules" });
+
+    let survivalFail = null, econFail = null;
+    for (const z of zonesData.all) {
+      if (z.boss_dmg_guardian_ult_blocked >= z.hp_guardian * 0.78) { survivalFail = `${z.zone_id} 重卫举盾承伤 ${Math.round(z.boss_dmg_guardian_ult_blocked / z.hp_guardian * 100)}%`; break; }
+      if (z.economy_sink_ratio < 0.45 || z.economy_sink_ratio > 0.88) { econFail = `${z.zone_id} 消耗比 ${z.economy_sink_ratio}`; break; }
+    }
+    checks.push({ id: 12, name: "110 区防秒杀与珂尔经济巡检", pass: !survivalFail && !econFail, detail: (!survivalFail && !econFail) ? "全 110 区重卫生存与漏斗健康" : (survivalFail || econFail), group: "rules" });
+
+    return { checks, hp78, mRatio, strGain, agiGain, dr4f, bh78, exp50, pRatio, p48 };
+  }
+
+  // =========================================================================
+  // 4. 60Hz TACTICAL RAID SIMULATOR
+  // =========================================================================
+  function runRaidSimulation(zone, seed, laMode, deathMode) {
+    const rng = createRng(seed), dt = 1.0 / ax.fps, lv = zone.rec_clear_lv, isNoCrystal = zone.crystal_invalid_zone, bhHps = zone.battle_healing_hps;
+    const party = {
+      "希兹克利夫(神圣剑盾卫)": { short: "希兹克利夫", role: "神圣剑盾卫", hp: zone.hp_guardian, max_hp: zone.hp_guardian, atk: Math.round(zone.std_master_total_atk * 0.94), armor: armorForDr(lv, 0.65), evasion: 0.04, crit: 0.12, role_aggro: 2.50, phys: "BLUNT", menu_locked: false, action_disabled: false, ailment_vuln_mult: 1.0, potion_cast_f: 0, hot_remaining_sec: 0, locked_delay_f: 0, next_action_f: 0, life_state: "ALIVE", hate: 420.0, flash: 0.0, cloak: 0.0, sw_cd: 0.0, retreat_lock: 0.0, para_timer: 0.0 },
+      "桐人(二刀流冠位)": { short: "桐人", role: "二刀流冠位", hp: zone.hp_striker, max_hp: zone.hp_striker, atk: Math.round(zone.std_master_total_atk * 1.18), armor: armorForDr(lv, 0.28), evasion: zone.striker_evasion_pct / 100, crit: zone.striker_crit_pct / 100, role_aggro: 1.35, phys: "SLASH", menu_locked: false, action_disabled: false, ailment_vuln_mult: 1.0, potion_cast_f: 0, hot_remaining_sec: 0, locked_delay_f: 0, next_action_f: 0, life_state: "ALIVE", hate: 60.0, flash: 0.0, cloak: 0.0, sw_cd: 0.0, retreat_lock: 0.0, para_timer: 0.0 },
+      "亚丝娜(电光细剑)": { short: "亚丝娜", role: "电光细剑", hp: zone.hp_striker, max_hp: zone.hp_striker, atk: Math.round(zone.std_master_total_atk * 1.12), armor: armorForDr(lv, 0.26), evasion: Math.min(0.26, zone.striker_evasion_pct / 100 + 0.03), crit: zone.striker_crit_pct / 100, role_aggro: 1.10, phys: "PIERCE", menu_locked: false, action_disabled: false, ailment_vuln_mult: 1.0, potion_cast_f: 0, hot_remaining_sec: 0, locked_delay_f: 0, next_action_f: 0, life_state: "ALIVE", hate: 60.0, flash: 0.0, cloak: 0.0, sw_cd: 0.0, retreat_lock: 0.0, para_timer: 0.0 },
+      "莉兹贝特(大师战锤)": { short: "莉兹贝特", role: "大师战锤", hp: Math.round(zone.hp_striker * 1.06), max_hp: Math.round(zone.hp_striker * 1.06), atk: Math.round(zone.std_master_total_atk * 1.10), armor: armorForDr(lv, 0.46), evasion: 0.10, crit: 0.15, role_aggro: 1.20, phys: "BLUNT", menu_locked: false, action_disabled: false, ailment_vuln_mult: 1.0, potion_cast_f: 0, hot_remaining_sec: 0, locked_delay_f: 0, next_action_f: 0, life_state: "ALIVE", hate: 60.0, flash: 0.0, cloak: 0.0, sw_cd: 0.0, retreat_lock: 0.0, para_timer: 0.0 }
+    };
+    const pids = Object.keys(party);
+    const telemetry = Object.fromEntries(pids.map(p => [p, { dmg: 0, eff_mitigated: 0, stagger_and_switch: 0, enrage_phase_actions: 0 }]));
+    const physMap = { SLASH: zone.dmg_mult_slash, PIERCE: zone.dmg_mult_pierce, BLUNT: zone.dmg_mult_blunt };
+    let bossHp = scaleBossHpForParty(zone.midboss_hp_6p, 4), bossMaxHp = bossHp;
+    let poiseDmg = 0, poiseBreaks = 0, exposedTimer = 0, bossEnraged = false, comboLockHolder = null, comboLockFrames = 0, laAttacker = "桐人(二刀流冠位)";
+    const logs = [], snapshots = [];
+
+    const takeSnapshot = (frame, tSec) => snapshots.push({
+      frame, tSec, bossHp, bossMaxHp, bossEnraged, poiseDmg, poiseMax: calcBossMaxPoise(lv, 4, poiseBreaks).maxPoise, exposed: exposedTimer > 0,
+      party: pids.map(pid => ({ pid, short: party[pid].short, role: party[pid].role, hp: Math.round(party[pid].hp), max_hp: party[pid].max_hp, hate: Math.round(party[pid].hate + party[pid].flash), cloak: party[pid].cloak, menu_locked: party[pid].menu_locked, potion_cast_f: party[pid].potion_cast_f, locked_delay_f: party[pid].locked_delay_f }))
+    });
+
+    const selectBossTarget = () => {
+      const alive = pids.filter(p => party[p].hp > 0 && party[p].life_state === "ALIVE");
+      if (!alive.length) return [null, 0, "PARTY_WIPED"];
+      const uncloaked = alive.filter(p => party[p].cloak <= 0);
+      const cands = uncloaked.length ? uncloaked : alive;
+      let best = cands[0], bestScore = -1, bestReason = "最高仇恨";
+      for (const p of cands) {
+        const st = party[p]; let mult = 1.0, tags = [];
+        if (st.hp / st.max_hp < 0.20) { mult *= ax.red_hp_aggro_mult; tags.push(`红血${ax.red_hp_aggro_mult.toFixed(2)}x`); }
+        if (st.menu_locked) { mult *= ax.immobilized_aggro_mult; tags.push(`锁菜单${ax.immobilized_aggro_mult.toFixed(2)}x`); }
+        if (st.potion_cast_f > 0) { mult *= 1.20; tags.push("拔塞1.20x"); }
+        const score = (st.hate + st.flash) * mult;
+        if (score > bestScore) { bestScore = score; best = p; bestReason = tags.length ? tags.join("+") : "最高仇恨"; }
+      }
+      return [best, Math.round(bestScore), bestReason];
+    };
+
+    takeSnapshot(0, 0);
+    for (let frame = 1; frame <= 180 * ax.fps; frame++) {
+      const tSec = frame / ax.fps;
+      const decay = Math.pow(ax.aggro_decay_per_sec, dt), flashDecay = Math.pow(0.5, dt / ax.potion_flash_half_life_sec);
+      for (const p of pids) {
+        const st = party[p]; st.hate *= decay; st.flash *= flashDecay; if (st.flash < 1) st.flash = 0;
+        st.cloak = Math.max(0, st.cloak - dt); st.sw_cd = Math.max(0, st.sw_cd - dt); st.retreat_lock = Math.max(0, st.retreat_lock - dt);
+        if (st.para_timer > 0) { st.para_timer = Math.max(0, st.para_timer - dt); if (st.para_timer <= 0) { st.menu_locked = false; st.action_disabled = false; st.ailment_vuln_mult = 1.0; } }
+      }
+      if (comboLockFrames > 0) comboLockFrames--;
+      if (!bossEnraged && bossHp / bossMaxHp <= ax.boss_enrage_hp_ratio) {
+        bossEnraged = true;
+        logs.push({ frame, tSec, tone: "rose", text: `🔥 头目跌入最后 ${Math.round(ax.boss_enrage_hp_ratio * 100)}% 血线！拔刀进入【狂暴模式】(ATK ×${ax.boss_enrage_atk_mult.toFixed(2)})` });
+      }
+      for (const p of pids) {
+        const st = party[p]; if (st.life_state !== "ALIVE") continue;
+        st.locked_delay_f = Math.max(0, st.locked_delay_f - 1);
+        if (bhHps > 0 && st.hp < st.max_hp) st.hp = Math.min(st.max_hp, st.hp + bhHps * dt);
+        if (st.potion_cast_f > 0) {
+          st.potion_cast_f--;
+          if (st.potion_cast_f === 0) { st.hot_remaining_sec = 5.0; if (frame <= 600) logs.push({ frame, tSec, tone: "emerald", text: `🧪 ${st.short} 完成 ${ax.potion_uncork_frames}F 精确拔塞饮用，开启 5 秒缓回` }); }
+        }
+        if (st.hot_remaining_sec > 0) { st.hp = Math.min(st.max_hp, st.hp + st.max_hp * 0.095 * dt); st.hot_remaining_sec = Math.max(0, st.hot_remaining_sec - dt); }
+        if (st.hp < st.max_hp * 0.48 && st.hot_remaining_sec <= 0 && st.potion_cast_f === 0 && !st.menu_locked && !st.action_disabled) {
+          if (!isNoCrystal && st.hp < st.max_hp * 0.25) st.hp = st.max_hp;
+          else { st.potion_cast_f = ax.potion_uncork_frames; const spike = st.max_hp * ax.potion_fixed_aggro_ratio; st.hate += spike * 0.5; st.flash += spike * 0.5; }
+        }
+      }
+      if (frame === 522 && party["亚丝娜(电光细剑)"].menu_locked) {
+        const asuna = party["亚丝娜(电光细剑)"]; asuna.para_timer = 0; asuna.menu_locked = false; asuna.action_disabled = false; asuna.ailment_vuln_mult = 1.0;
+        telemetry["莉兹贝特(大师战锤)"].stagger_and_switch += 65.0;
+        logs.push({ frame, tSec, tone: "cyan", text: `🤝 莉兹贝特物理投掷解麻痹药瓶命中（耗时 ${ax.antidote_throw_frames}F）！解除亚丝娜【神经麻痹】` });
+      }
+      if (exposedTimer > 0) exposedTimer = Math.max(0, exposedTimer - dt); else poiseDmg = Math.max(0, poiseDmg - ax.poise_decay_per_sec * dt);
+      const bossExposed = exposedTimer > 0;
+      for (const p of pids) {
+        const st = party[p]; if (st.life_state !== "ALIVE" || st.action_disabled || st.potion_cast_f > 0 || frame < st.next_action_f) continue;
+        const pMult = physMap[st.phys], drB = mitigation(Math.round(zone.boss_armor * (bossExposed ? 0.55 : 0.90)), lv, lv), expMult = bossExposed ? 1.35 : 1.0, critM = rng() < st.crit ? ax.crit_dmg_mult : 1.0;
+        let dmg = 0, staggerAdd = 16.0;
+        if (bossEnraged && p.includes("二刀流") && st.locked_delay_f === 0) {
+          const ss = SKILLS_MAP["SS_DB_05_STARBURST_STREAM"];
+          dmg = st.atk * (1.0 - drB) * pMult * expMult * (ss.dmg_mult * 0.42) * critM;
+          st.locked_delay_f = ss.base_delay_f; st.next_action_f = frame + ss.startup_f + ss.active_f + Math.round(ss.base_delay_f * 0.80);
+          comboLockHolder = p; comboLockFrames = Math.round(ax.la_combo_lock_window_sec * ax.fps);
+          st.hate += dmg * ss.aggro_mult * st.role_aggro; staggerAdd = ss.stagger_val;
+          if (!logs.some(l => l.text.includes("星爆气流斩"))) logs.push({ frame, tSec, tone: "gold", text: `⚡ 桐人强开 16 连击【星爆气流斩】(锁死 ${ss.base_delay_f}F 硬直，激活 48F 尾刀保护窗)` });
+        } else {
+          dmg = st.atk * (1.0 - drB) * pMult * expMult * (1.18 + rng() * 0.30) * critM;
+          st.hate += dmg * ((p.includes("盾卫") && frame % 240 === 0) ? 2.6 : 1.05) * st.role_aggro;
+          staggerAdd = p.includes("战锤") ? 26.0 : 16.0;
+          st.next_action_f = frame + (p.includes("细剑") ? 54 : (p.includes("二刀流") ? 60 : 68));
+        }
+        telemetry[p].stagger_and_switch += staggerAdd;
+        if (exposedTimer <= 0) {
+          poiseDmg += staggerAdd;
+          if (poiseDmg >= calcBossMaxPoise(lv, 4, poiseBreaks).maxPoise) {
+            poiseDmg = 0; poiseBreaks++; exposedTimer = ax.poise_exposed_duration_sec;
+            if (logs.length < 18) logs.push({ frame, tSec, tone: "gold", text: `💥 头目韧性槽击穿 (第 ${poiseBreaks} 次)！进入 ${ax.poise_exposed_duration_sec.toFixed(1)}s 崩防暴露窗口` });
+          }
+        }
+        if (bossEnraged) telemetry[p].enrage_phase_actions += 1.0;
+        const prevHp = bossHp; bossHp = Math.max(0, bossHp - dmg); telemetry[p].dmg += Math.min(prevHp, dmg);
+        if (prevHp > 0 && bossHp <= 0) {
+          laAttacker = (comboLockFrames > 0 && comboLockHolder && party[comboLockHolder].life_state === "ALIVE") ? comboLockHolder : p;
+          logs.push({ frame, tSec, tone: "gold", text: `🏆 决胜一击！[${party[laAttacker].short}] 斩空头目最后 1 点 HP，锁定【Last Attack】！` });
+          break;
+        }
+      }
+      if (bossHp <= 0) { takeSnapshot(frame, tSec); break; }
+      if (exposedTimer <= 0 && frame % 90 === 0) {
+        const [targetId] = selectBossTarget(); if (!targetId) break;
+        if (frame === 360) {
+          const k = party["桐人(二刀流冠位)"]; k.potion_cast_f = Math.max(1, ax.potion_uncork_frames - 15);
+          const actualHit = zone.boss_atk * ax.potion_drinking_vuln_mult * (1.0 - mitigation(k.armor, lv, lv));
+          k.hp = Math.max(120, k.hp - actualHit); k.potion_cast_f = 0;
+          logs.push({ frame, tSec, tone: "rose", text: `💥 拔塞打断！桐人无 Switch 掩护强喝药水被劈碎药瓶（-${Math.round(actualHit)} HP）` });
+        } else if (frame === 450) {
+          const asuna = party["亚丝娜(电光细剑)"];
+          asuna.hp = Math.max(Math.round(asuna.max_hp * 0.14), asuna.hp - zone.boss_atk * (1.0 - mitigation(asuna.armor, lv, lv)) * 2.15);
+          asuna.para_timer = 5.0; asuna.menu_locked = true; asuna.action_disabled = true; asuna.ailment_vuln_mult = 1.20;
+          logs.push({ frame, tSec, tone: "rose", text: `🚨 绝境！麻痹毒针命中亚丝娜跌入红血 (${Math.round(asuna.hp)} HP) + 5.0s 麻痹锁菜单` });
+          const [nt, ns, nr] = selectBossTarget();
+          logs.push({ frame, tSec, tone: "amber", text: `🎯 头目处决 AI 锁定 [${party[nt].short}] (仇恨 ${ns} | ${nr})` });
+          const tank = party["希兹克利夫(神圣剑盾卫)"], maxH = Math.max(...pids.map(p => party[p].hate));
+          tank.hate = Math.max(maxH * ax.switch_taunt_lead_bonus, asuna.hate * 1.15);
+          asuna.hate = Math.min(asuna.hate, maxH * 0.45);
+          const effCloak = Math.max(ax.switch_base_cloak_sec, asuna.para_timer + ax.switch_control_buffer_sec);
+          asuna.cloak = effCloak; asuna.flash = 0; tank.sw_cd = ax.personal_switch_cd_sec; asuna.retreat_lock = ax.switch_retreat_lock_sec;
+          telemetry["希兹克利夫(神圣剑盾卫)"].stagger_and_switch += 135.0;
+          logs.push({ frame, tSec, tone: "cyan", text: `🛡️ Switch 换手成功！希兹克利夫接管仇恨，亚丝娜获 ${effCloak.toFixed(1)}s 屏蔽罩 (附 ${ax.switch_retreat_lock_sec.toFixed(1)}s 重整锁)` });
+        } else {
+          const tst = party[targetId];
+          if (rng() < tst.evasion && !tst.action_disabled && tst.potion_cast_f === 0) telemetry[targetId].stagger_and_switch += 15.0;
+          else {
+            const unmit = zone.boss_atk * (bossEnraged ? ax.boss_enrage_atk_mult : 1.0) * tst.ailment_vuln_mult * (tst.potion_cast_f > 0 ? ax.potion_drinking_vuln_mult : 1.0);
+            const actual = unmit * (1.0 - mitigation(tst.armor, lv, lv, targetId.includes("盾卫") ? 0.82 : ax.dr_base_cap)) * (targetId.includes("盾卫") ? 0.52 : 1.0);
+            tst.hp = Math.max(0, tst.hp - actual); tst.potion_cast_f = 0; telemetry[targetId].eff_mitigated += Math.max(0, unmit - actual);
+            if (bossEnraged) telemetry[targetId].enrage_phase_actions += 1.0;
+          }
+        }
+      }
+      if (frame % 45 === 0) takeSnapshot(frame, tSec);
+    }
+
+    const avgShare = 1.0 / pids.length;
+    const totDmg = Math.max(bossMaxHp * 0.10, pids.reduce((s, p) => s + telemetry[p].dmg, 0));
+    const totMit = Math.max(bossMaxHp * 0.08, pids.reduce((s, p) => s + telemetry[p].eff_mitigated, 0));
+    const totTact = Math.max(80 * pids.length, pids.reduce((s, p) => s + telemetry[p].stagger_and_switch, 0));
+    const rawScores = {}, maxDuty = {};
+    for (const p of pids) {
+      const ds = telemetry[p].dmg / totDmg, ms = telemetry[p].eff_mitigated / totMit, ts = telemetry[p].stagger_and_switch / totTact;
+      rawScores[p] = 0.45 * ds + 0.30 * ms + 0.25 * ts; maxDuty[p] = Math.max(ds, ms, ts);
+    }
+    const rSum = Object.values(rawScores).reduce((a, b) => a + b, 0);
+    const norm = Object.fromEntries(pids.map(p => [p, rSum > 0 ? rawScores[p] / rSum : avgShare]));
+    const mvp = pids.reduce((a, b) => norm[a] >= norm[b] ? a : b);
+    const passesGate = norm[laAttacker] >= avgShare * ax.la_min_contrib_ratio && maxDuty[laAttacker] >= avgShare * ax.la_min_duty_ratio && telemetry[laAttacker].enrage_phase_actions >= 1.0;
+    let laWinner = laAttacker, laNote = "";
+    if (laMode === "CANON_BEATER") {
+      laNote = passesGate ? `[原著模式] ${party[laAttacker].short} 堂堂正正斩获 LA 唯一神装（贡献 ${(norm[laAttacker] * 100).toFixed(1)}%）` : `[原著封弊者模式] ${party[laAttacker].short} 跨门禁抢得尾刀，附加 24h【封弊者灰标】`;
+    } else {
+      if (passesGate) laNote = `[现代公平模式] ${party[laAttacker].short} 通过双门禁与狂暴活跃校验，夺得 LA 神装！`;
+      else { laWinner = mvp; laNote = `[公平防毒瘤拦截] 尾刀者未达门禁，LA 神装移交战术 MVP [${party[mvp].short}]！`; }
+    }
+    const cIngot = solvePrdConstantC(0.05);
+    const members = pids.map((p, idx) => {
+      const sc = norm[p], prob = Math.min(1.0, (idx + 3) * cIngot);
+      return { pid: p, short: party[p].short, role: party[p].role, rank: sc >= avgShare * 1.15 ? "S" : (sc >= avgShare * 0.85 ? "A" : "B"), contribPct: (sc * 100).toFixed(1), ingotProbPct: (prob * 100).toFixed(2), gotIngot: rng() <= prob };
+    });
+    return { zone, logs, snapshots, laWinner: party[laWinner].short, mvp: party[mvp].short, laNote, laSlots: Math.min(50, zone.wpn_normal_max_slots + ax.la_bonus_upgrade_slots), members };
+  }
+
+  // =========================================================================
+  // 5. UI RENDERERS (SAO CRYSTAL PEARL-GLASS THEME)
+  // =========================================================================
+  const CHART_LIGHT_OPTS = {
+    gridColor: "rgba(15, 23, 42, 0.07)",
+    tickColor: "#475569",
+    legendColor: "#1e293b"
+  };
+
+  function showToast(msg) {
+    const el = document.getElementById("toastEl");
+    el.textContent = msg;
+    el.classList.remove("hidden");
+    el.classList.add("toast-enter");
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.classList.add("hidden"), 2400);
+  }
+
+  function renderParamSliders() {
+    const container = document.getElementById("paramSlidersContainer");
+    const items = PARAM_SCHEMA[appState.activeGroup] || [];
+    container.innerHTML = items.map(item => {
+      const val = ax[item.key], defVal = DEFAULT_AXIOMS[item.key], isMod = Math.abs(val - defVal) > 1e-7;
+      const pct = Math.max(0, Math.min(100, ((val - item.min) / (item.max - item.min)) * 100));
+      return `
+        <div class="p-2.5 rounded-md border transition-all ${isMod ? 'bg-amber-50/90 border-amber-400/80 shadow-sm' : 'bg-white/65 border-slate-200/90 hover:border-slate-300'}">
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="text-xs font-semibold text-slate-800 truncate">${item.label}</span>
+              ${isMod ? `<button type="button" data-reset-key="${item.key}" class="reset-single-btn text-xs font-semibold text-amber-700 hover:underline shrink-0">还原</button>` : ''}
+            </div>
+            <span id="val_${item.key}" class="text-xs font-mono-num font-bold ${isMod ? 'text-amber-700' : 'text-sky-700'} shrink-0">${item.fmt(val)}</span>
+          </div>
+          <input type="range" class="cardinal-slider param-range-input" data-key="${item.key}" min="${item.min}" max="${item.max}" step="${item.step}" value="${val}" style="--pct:${pct}%" />
+          <div class="text-xs text-slate-600 mt-1.5 leading-relaxed">${item.hint}</div>
+        </div>
+      `;
+    }).join("");
+
+    let modCount = 0;
+    Object.values(PARAM_SCHEMA).flat().forEach(it => { if (Math.abs(ax[it.key] - DEFAULT_AXIOMS[it.key]) > 1e-7) modCount++; });
+    const modBadge = document.getElementById("modifiedCountBadge");
+    if (modCount > 0) { modBadge.textContent = `${modCount} 项已改`; modBadge.classList.remove("hidden"); }
+    else modBadge.classList.add("hidden");
+
+    container.querySelectorAll(".param-range-input").forEach(inp => {
+      inp.addEventListener("input", e => {
+        const key = e.target.dataset.key, val = parseFloat(e.target.value);
+        ax[key] = val;
+        const pct = ((val - parseFloat(e.target.min)) / (parseFloat(e.target.max) - parseFloat(e.target.min))) * 100;
+        e.target.style.setProperty("--pct", `${pct}%`);
+        const schemaItem = PARAM_SCHEMA[appState.activeGroup].find(x => x.key === key);
+        const valEl = document.getElementById(`val_${key}`);
+        if (valEl && schemaItem) valEl.textContent = schemaItem.fmt(val);
+        recomputeAll(false);
+      });
+      inp.addEventListener("change", () => renderParamSliders());
+    });
+    container.querySelectorAll(".reset-single-btn").forEach(btn => {
+      btn.addEventListener("click", () => { ax[btn.dataset.resetKey] = DEFAULT_AXIOMS[btn.dataset.resetKey]; renderParamSliders(); recomputeAll(true); });
+    });
+  }
+
+  function renderOverview(zonesData, audit) {
+    const passCount = audit.checks.filter(c => c.pass).length, failCount = 12 - passCount;
+    const badge = document.getElementById("auditBadgeBtn"), dot = document.getElementById("auditDot"), txt = document.getElementById("auditBadgeText");
+    if (failCount === 0) {
+      badge.className = "flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-xs font-semibold transition-all cursor-pointer bg-emerald-50 border-emerald-400/70 text-emerald-800 shadow-sm";
+      dot.className = "sao-diamond bg-emerald-500 shadow-[0_0_8px_#10b981]";
+      txt.textContent = "12/12 红线通过";
+    } else {
+      badge.className = "flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-xs font-semibold transition-all cursor-pointer bg-rose-50 border-rose-400 text-rose-800 shadow-sm";
+      dot.className = "sao-diamond bg-rose-500 animate-pulse shadow-[0_0_8px_#f43f5e]";
+      txt.textContent = `${failCount} 项红线告警`;
+    }
+
+    const setTag = (id, ok, yesTxt, noTxt) => {
+      const el = document.getElementById(id);
+      el.textContent = ok ? yesTxt : noTxt;
+      el.className = `px-2 py-0.5 rounded-sm text-xs font-mono-num font-bold border ${ok ? 'bg-emerald-100 text-emerald-700 border-emerald-300' : 'bg-rose-100 text-rose-700 border-rose-300'}`;
+    };
+
+    document.getElementById("kpiMarginalRatio").textContent = audit.mRatio.toFixed(4);
+    document.getElementById("kpiStrGain").textContent = `+${((audit.strGain - 1) * 100).toFixed(2)}%`;
+    document.getElementById("kpiAgiGain").textContent = `+${((audit.agiGain - 1) * 100).toFixed(2)}%`;
+    setTag("kpiRatioTag", audit.mRatio >= 0.95 && audit.mRatio <= 1.05, "均衡", "失衡");
+
+    document.getElementById("kpiLv78Hp").textContent = audit.hp78.toLocaleString();
+    document.getElementById("kpiDr4f").textContent = `${(audit.dr4f * 100).toFixed(1)}%`;
+    document.getElementById("kpiBh78").textContent = `${audit.bh78}/s`;
+    setTag("kpiHpTag", Math.abs(audit.hp78 - 14500) <= 150, "吻合", "偏离");
+
+    const expMax = calcForgeDistribution(50, ax.max_ingot_slot_restores).expected;
+    document.getElementById("kpiForgeNat").textContent = `+${audit.exp50}`;
+    document.getElementById("kpiForgeMax").textContent = `+${expMax}`;
+    setTag("kpiForgeTag", audit.exp50 >= 36.0 && audit.exp50 <= 41.0, "收敛", "越界");
+
+    document.getElementById("kpiPoiseMult").textContent = `${audit.pRatio.toFixed(2)}x`;
+    document.getElementById("kpiPoise75").textContent = Math.round(audit.p48).toLocaleString();
+    setTag("kpiPoiseTag", audit.pRatio >= 5.5, "防锁死", "过低");
+
+    const sumEl = document.getElementById("auditSummaryCount");
+    sumEl.textContent = failCount === 0 ? "0 条异常 · 黄金母盘就绪" : `${failCount} 条红线告警`;
+    sumEl.className = `text-xs font-mono-num font-semibold px-3 py-1 rounded-sm border ${failCount === 0 ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : 'bg-rose-100 text-rose-800 border-rose-300'}`;
+
+    document.getElementById("auditGrid").innerHTML = audit.checks.map(c => `
+      <div data-jump-group="${c.group}" class="audit-card-item cursor-pointer p-3 rounded-md border transition-all ${c.pass ? 'bg-white/75 border-slate-200 hover:border-emerald-400' : 'bg-rose-50 border-rose-300 hover:border-rose-500'}">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-semibold ${c.pass ? 'text-slate-800' : 'text-rose-900'} truncate">#${c.id} ${c.name}</span>
+          <span class="px-1.5 py-0.5 rounded-sm text-xs font-mono-num font-bold shrink-0 ${c.pass ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-600 text-white'}">${c.pass ? 'PASS' : 'ALERT'}</span>
+        </div>
+        <div class="text-[13px] font-mono-num ${c.pass ? 'text-slate-600' : 'text-rose-700'} mt-1.5 truncate">${c.detail}</div>
+      </div>
+    `).join("");
+
+    document.querySelectorAll(".audit-card-item").forEach(card => {
+      card.addEventListener("click", () => { appState.activeGroup = card.dataset.jumpGroup; updateGroupTabUI(); renderParamSliders(); showToast("已定位至左侧对应调参模块"); });
+    });
+
+    // Zones Curve Chart
+    const isUnderScope = appState.activeZoneScope === "under";
+    const activeZones = isUnderScope ? zonesData.under : zonesData.ground;
+    const ptRadius = isUnderScope ? 3.5 : 0;
+    document.getElementById("zonesCurveTitle").textContent = isUnderScope
+      ? "黑铁宫地下城 B1 ~ B10 成长曲线"
+      : "地上 1F ~ 100F 数值成长曲线";
+    document.getElementById("zonesCurveLvBadge").textContent = isUnderScope
+      ? "Lv.24 – Lv.128"
+      : "Lv.8 – Lv.124";
+
+    const labels = activeZones.map(z => z.zone_id);
+    let datasets = [];
+    if (appState.activeCurve === "power") {
+      datasets = [
+        { label: "敏剑生命 HP", data: activeZones.map(z => z.hp_striker), borderColor: "#0284c7", backgroundColor: "rgba(2,132,199,0.12)", borderWidth: 2.2, pointRadius: ptRadius, pointHoverRadius: 5, fill: true, tension: 0.3 },
+        { label: "重卫生命 HP", data: activeZones.map(z => z.hp_guardian), borderColor: "#d9941e", backgroundColor: "rgba(217,148,30,0.10)", borderWidth: 2.2, pointRadius: ptRadius, pointHoverRadius: 5, fill: true, tension: 0.3 },
+        { label: "头目攻击力 (×10)", data: activeZones.map(z => z.boss_atk * 10), borderColor: "#e11d48", borderWidth: 1.8, borderDash: [5, 3], pointRadius: ptRadius, pointHoverRadius: 5, tension: 0.3 }
+      ];
+    } else if (appState.activeCurve === "boss") {
+      datasets = [
+        { label: "团本守关头目 HP (万)", data: activeZones.map(z => Number((z.floor_boss_hp_raid / 10000).toFixed(1))), borderColor: "#e11d48", backgroundColor: "rgba(225,29,72,0.10)", borderWidth: 2.2, pointRadius: ptRadius, pointHoverRadius: 5, fill: true, tension: 0.3 },
+        { label: "6人中头目 HP (万)", data: activeZones.map(z => Number((z.midboss_hp_6p / 10000).toFixed(1))), borderColor: "#0284c7", borderWidth: 2, pointRadius: ptRadius, pointHoverRadius: 5, tension: 0.3 },
+        { label: "团本初始韧性 Poise (÷10)", data: activeZones.map(z => Number((z.raid_boss_initial_poise / 10).toFixed(1))), borderColor: "#d9941e", borderWidth: 2, pointRadius: ptRadius, pointHoverRadius: 5, tension: 0.3 }
+      ];
+    } else {
+      datasets = [
+        { label: "珂尔每小时消耗占比", data: activeZones.map(z => z.economy_sink_ratio), borderColor: "#d9941e", backgroundColor: "rgba(217,148,30,0.16)", borderWidth: 2.4, pointRadius: ptRadius, pointHoverRadius: 5, fill: true, tension: 0.25 },
+        { label: "健康上限 (0.88)", data: activeZones.map(() => 0.88), borderColor: "rgba(225,29,72,0.65)", borderDash: [5, 4], borderWidth: 1.4, pointRadius: 0 },
+        { label: "健康下限 (0.45)", data: activeZones.map(() => 0.45), borderColor: "rgba(5,150,105,0.65)", borderDash: [5, 4], borderWidth: 1.4, pointRadius: 0 }
+      ];
+    }
+
+    const ctx = document.getElementById("zonesCurveChart").getContext("2d");
+    if (charts.zones) charts.zones.destroy();
+    charts.zones = new Chart(ctx, {
+      type: "line", data: { labels, datasets },
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: { duration: 220 },
+        interaction: { mode: "index", intersect: false },
+        plugins: { legend: { labels: { color: CHART_LIGHT_OPTS.legendColor, font: { size: 11, weight: "600" }, boxWidth: 12 } } },
+        scales: {
+          x: { ticks: { color: CHART_LIGHT_OPTS.tickColor, maxTicksLimit: 14, font: { family: "JetBrains Mono", size: 10 } }, grid: { color: CHART_LIGHT_OPTS.gridColor } },
+          y: { ticks: { color: CHART_LIGHT_OPTS.tickColor, font: { family: "JetBrains Mono", size: 10 } }, grid: { color: CHART_LIGHT_OPTS.gridColor } }
+        }
+      }
+    });
+  }
+
+  function renderBalanceStage(zonesData) {
+    const z = zonesData.ground[appState.balFloor - 1], lv = z.rec_clear_lv, totPts = 20 + lv * ax.stat_points_per_level;
+    const strPt = Math.round(totPts * (appState.balSplit / 100)), agiPt = totPts - strPt;
+    const wpnRef = Math.max(22, Math.round((ax.atk_base_const + ax.atk_str_linear * (totPts * 0.5) + ax.atk_lv_quad * lv * lv) * 1.95)) * 1.45;
+
+    document.getElementById("balFloorLabel").textContent = `${z.zone_id} · Lv.${lv}`;
+    document.getElementById("balStrVal").textContent = strPt;
+    document.getElementById("balAgiVal").textContent = agiPt;
+
+    const sh = calcCombatantSheet(lv, strPt, agiPt, wpnRef, appState.balWeapon, ax.dr_bal_swordsman);
+    const shStr = calcCombatantSheet(lv, strPt + 100, agiPt, wpnRef, appState.balWeapon, ax.dr_bal_swordsman);
+    const shAgi = calcCombatantSheet(lv, strPt, agiPt + 100, wpnRef, appState.balWeapon, ax.dr_bal_swordsman);
+    const gStr = shStr.cpi / sh.cpi, gAgi = shAgi.cpi / sh.cpi, ratio = gStr / gAgi;
+
+    const tiltDeg = Math.max(-16, Math.min(16, (gAgi - gStr) * 160));
+    document.getElementById("balanceBeamGroup").style.transform = `rotate(${tiltDeg.toFixed(2)}deg)`;
+    document.getElementById("scaleStrGain").textContent = `+${((gStr - 1) * 100).toFixed(2)}%`;
+    document.getElementById("scaleAgiGain").textContent = `+${((gAgi - 1) * 100).toFixed(2)}%`;
+    document.getElementById("scaleRatioCenter").textContent = `${ratio.toFixed(4)} : 1`;
+
+    const gateBox = document.getElementById("heavyGateBox"), [wpnName, gamma] = WEAPON_TREE_SCALING[appState.balWeapon];
+    if (sh.under_str_penalty) {
+      gateBox.className = "mt-4 p-3 rounded-md border text-xs bg-rose-50 border-rose-300 text-rose-900";
+      gateBox.innerHTML = `<div class="font-bold">⚠️ 触发重装力量门槛惩罚！</div><div class="mt-1 text-rose-700">装备【${wpnName}】需力量 ≥ <b class="font-mono-num">${sh.min_str_req}</b> (当前 ${strPt})：面板攻击折损 <b>-45%</b> 且闪避归零！</div>`;
+    } else {
+      gateBox.className = "mt-4 p-3 rounded-md border text-xs bg-emerald-50 border-emerald-300 text-emerald-900";
+      gateBox.innerHTML = `<div class="font-bold">✅ 武器力量适配良好 · ${wpnName} (γ = ${gamma})</div><div class="mt-1 text-emerald-700">${sh.min_str_req > 0 ? `已满足重武力量门槛 (${strPt} / ${sh.min_str_req})` : '轻/中型武器无强制力量穿戴惩罚'}</div>`;
+    }
+
+    document.getElementById("combatantMetricsGrid").innerHTML = [
+      { label: "有效总攻击 ATK", val: sh.total_atk.toLocaleString(), color: "text-amber-700" },
+      { label: "综合战力 CPI", val: Math.round(sh.cpi).toLocaleString(), color: "text-slate-900" },
+      { label: "有效减伤 / 闪避", val: `${(sh.eff_dr * 100).toFixed(1)}% / ${(sh.evasion * 100).toFixed(1)}%`, color: "text-sky-700" },
+      { label: "暴击率 / 减硬直", val: `${(sh.crit_rate * 100).toFixed(1)}% / ${(sh.delay_cut * 100).toFixed(1)}%`, color: "text-emerald-700" }
+    ].map(m => `<div class="sao-subcard p-3"><div class="text-xs font-medium text-slate-600">${m.label}</div><div class="text-sm sm:text-base font-bold font-mono-num ${m.color} mt-1">${m.val}</div></div>`).join("");
+
+    const ctx = document.getElementById("balanceCompareChart").getContext("2d");
+    if (charts.balance) charts.balance.destroy();
+    charts.balance = new Chart(ctx, {
+      type: "bar",
+      data: {
+        labels: ["当前配点", "+100 力量 (STR)", "+100 敏捷 (AGI)"],
+        datasets: [{ label: "综合战力指数 (CPI)", data: [Math.round(sh.cpi), Math.round(shStr.cpi), Math.round(shAgi.cpi)], backgroundColor: ["rgba(100,116,139,0.55)", "rgba(217,148,30,0.82)", "rgba(2,132,199,0.82)"], borderColor: ["#475569", "#b45309", "#0369a1"], borderWidth: 1.5, borderRadius: 4 }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: { duration: 200 },
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { ticks: { color: "#334155", font: { size: 11, weight: "600" } }, grid: { display: false } },
+          y: { ticks: { color: CHART_LIGHT_OPTS.tickColor, font: { family: "JetBrains Mono", size: 10 } }, grid: { color: CHART_LIGHT_OPTS.gridColor } }
+        }
+      }
+    });
+  }
+
+  function renderFramesStage(edges) {
+    document.getElementById("totalEdgesCount").textContent = edges.length;
+    const s1 = SKILLS_MAP[appState.skillA], s2 = SKILLS_MAP[appState.skillB], verdict = evaluateConnectPair(s1, s2);
+    const renderMeta = s => `
+      <span class="px-2 py-0.5 rounded bg-slate-200/80 text-slate-700">${WEAPON_TREE_SCALING[s.weapon_tree][0]}</span>
+      <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800">${s.branch_track}</span>
+      <span class="px-2 py-0.5 rounded bg-sky-100 text-sky-800">${s.start_stance} → ${s.end_stance}</span>
+      <span class="px-2 py-0.5 rounded bg-slate-200/80 text-slate-700">${s.hits}Hit · ${s.dmg_mult}x</span>
+      <span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700">硬直 ${s.base_delay_f}F</span>
+    `;
+    document.getElementById("skillAMeta").innerHTML = renderMeta(s1);
+    document.getElementById("skillBMeta").innerHTML = renderMeta(s2);
+
+    const banner = document.getElementById("connectVerdictBanner");
+    if (verdict.ok) {
+      const savedF = Math.round(s1.base_delay_f * verdict.cut);
+      banner.className = "p-3.5 rounded-md border flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-emerald-50 border-emerald-300 text-emerald-900";
+      banner.innerHTML = `<div class="text-xs font-semibold">✅ ${verdict.reason}</div><div class="font-mono-num text-xs font-bold text-amber-700 shrink-0">节省 ${savedF}F (${(savedF / 60).toFixed(2)}s)</div>`;
+    } else {
+      banner.className = "p-3.5 rounded-md border flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-rose-50 border-rose-300 text-rose-900";
+      banner.innerHTML = `<div class="text-xs font-semibold">⛔ ${verdict.reason}</div><div class="font-mono-num text-xs text-rose-700 font-bold shrink-0">无法连携</div>`;
+    }
+
+    const maxF = Math.max(120, s1.startup_f + s1.active_f + s1.base_delay_f + 20);
+    const savedF = verdict.ok ? Math.round(s1.base_delay_f * verdict.cut) : 0;
+    const remDelay = Math.max(0, s1.base_delay_f - savedF);
+    const jfW = Math.min(ax.just_frame_window_f, remDelay || s1.base_delay_f);
+    const buildRow = (title, startF, actF, delayRemainF, cutF, jfF) => {
+      const pS = (startF / maxF) * 100, pA = (actF / maxF) * 100, pJ = (jfF / maxF) * 100, pD = (Math.max(0, delayRemainF - jfF) / maxF) * 100, pC = (cutF / maxF) * 100;
+      return `
+        <div>
+          <div class="flex justify-between text-[13px] font-mono-num mb-1">
+            <span class="font-semibold text-slate-700">${title}</span>
+            <span class="text-slate-600">总耗时: <b class="text-slate-900">${startF + actF + delayRemainF}F</b> (${((startF + actF + delayRemainF) / 60).toFixed(2)}s)</span>
+          </div>
+          <div class="w-full h-7 rounded bg-slate-200/80 border border-slate-300 overflow-hidden flex text-xs font-mono-num font-bold">
+            <div style="width:${pS}%" class="bg-amber-400 text-slate-900 flex items-center justify-center truncate">${startF >= 8 ? startF + 'F' : ''}</div>
+            <div style="width:${pA}%" class="bg-sky-500 text-white flex items-center justify-center truncate">${actF >= 12 ? actF + 'F' : ''}</div>
+            ${jfF > 0 ? `<div style="width:${pJ}%" class="bg-indigo-600 text-white flex items-center justify-center truncate">${jfF >= 6 ? jfF + 'F' : ''}</div>` : ''}
+            ${pD > 0 ? `<div style="width:${pD}%" class="bg-rose-500 text-white flex items-center justify-center truncate">${delayRemainF - jfF >= 10 ? (delayRemainF - jfF) + 'F' : ''}</div>` : ''}
+            ${pC > 0 ? `<div style="width:${pC}%" class="bg-striped-ghost border-l-2 border-sky-500 text-sky-800 flex items-center justify-center truncate">-${cutF}F</div>` : ''}
+          </div>
+        </div>
+      `;
+    };
+    document.getElementById("frameTimelineVisual").innerHTML =
+      buildRow(`① ${s1.name_cn} (无连携原始帧)`, s1.startup_f, s1.active_f, s1.base_delay_f, 0, ax.just_frame_window_f) +
+      buildRow(`② ${s1.name_cn} → ${s2.name_cn} (${verdict.ok ? '连携截断后' : '被门禁拦截'})`, s1.startup_f, s1.active_f, remDelay, savedF, verdict.ok ? jfW : 0);
+
+    const legal = edges.filter(e => e.from === s1.ss_id);
+    const wrap = document.getElementById("skillALegalTargets");
+    if (!legal.length) {
+      wrap.innerHTML = `<span class="text-xs text-rose-700 font-medium">此技能被门禁规则禁止向下派生连携（C 轨奥义或 ≥${ax.no_roll_cancel_threshold_f}F 重硬直）。</span>`;
+    } else {
+      wrap.innerHTML = legal.map(e => {
+        const t = SKILLS_MAP[e.to], active = e.to === s2.ss_id;
+        return `<button type="button" data-pick-b="${e.to}" class="pick-b-btn px-2.5 py-1 rounded border text-[13px] font-semibold transition-all ${active ? 'bg-amber-100 border-amber-500 text-amber-900' : 'bg-white border-slate-300 text-slate-700 hover:border-amber-400'}">${t.name_cn} <span class="font-mono-num text-sky-700">-${e.saved}F</span></button>`;
+      }).join("");
+      wrap.querySelectorAll(".pick-b-btn").forEach(b => b.addEventListener("click", () => { appState.skillB = b.dataset.pickB; document.getElementById("skillBSelect").value = appState.skillB; renderFramesStage(edges); }));
+    }
+  }
+
+  function renderForgeStage() {
+    const slots = Math.max(8, Math.min(50, appState.forgeTotalSlots));
+    const nat = calcForgeDistribution(slots, 0), maxIng = calcForgeDistribution(slots, ax.max_ingot_slot_restores);
+    document.getElementById("simCatThreshLabel").textContent = ax.catalyst_safe_threshold_slot;
+    document.getElementById("forgeSummaryStats").innerHTML = [
+      { label: "自然锤炼期望 (0 矿石)", val: `+${nat.expected}`, color: "text-sky-700" },
+      { label: `神圣矿石精锻 (${ax.max_ingot_slot_restores} 颗)`, val: `+${maxIng.expected}`, color: "text-amber-700" },
+      { label: "满槽概率 (全成功)", val: `${(maxIng.dp[slots] * 100).toFixed(2)}%`, color: "text-emerald-700" }
+    ].map(s => `<div class="sao-subcard p-2.5"><div class="text-xs text-slate-600">${s.label}</div><div class="text-base font-bold font-mono-num ${s.color} mt-0.5">${s.val}</div></div>`).join("");
+
+    const labels = Array.from({ length: slots + 1 }, (_, i) => `+${i}`);
+    const ctx = document.getElementById("forgeDpChart").getContext("2d");
+    if (charts.forge) charts.forge.destroy();
+    charts.forge = new Chart(ctx, {
+      type: "line",
+      data: {
+        labels,
+        datasets: [
+          { label: "自然不可逆分布 (0 矿石)", data: nat.dp.map(p => Number((p * 100).toFixed(2))), borderColor: "#0284c7", backgroundColor: "rgba(2,132,199,0.14)", borderWidth: 2, pointRadius: 0, fill: true, tension: 0.35 },
+          { label: `神圣矿石修槽 (${ax.max_ingot_slot_restores} 颗)`, data: maxIng.dp.map(p => Number((p * 100).toFixed(2))), borderColor: "#d9941e", backgroundColor: "rgba(217,148,30,0.16)", borderWidth: 2.2, pointRadius: 0, fill: true, tension: 0.35 }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: { duration: 220 },
+        plugins: { legend: { labels: { color: CHART_LIGHT_OPTS.legendColor, font: { size: 11, weight: "600" } } } },
+        scales: {
+          x: { ticks: { color: CHART_LIGHT_OPTS.tickColor, maxTicksLimit: 11, font: { family: "JetBrains Mono", size: 10 } }, grid: { color: CHART_LIGHT_OPTS.gridColor } },
+          y: { ticks: { color: CHART_LIGHT_OPTS.tickColor, callback: v => v + "%", font: { family: "JetBrains Mono", size: 10 } }, grid: { color: CHART_LIGHT_OPTS.gridColor } }
+        }
+      }
+    });
+    renderForgeSimUI();
+  }
+
+  function renderForgeSimUI() {
+    const nextStep = forgeSim.plus + 1, nextProb = forgeStepSuccessProb(nextStep), useCat = document.getElementById("simUseCatalyst").checked;
+    let rawShatter = 0;
+    if (nextStep > 15 && nextStep < ax.catalyst_safe_threshold_slot) rawShatter = (nextStep - 15) * 0.012;
+    else if (nextStep >= ax.catalyst_safe_threshold_slot) rawShatter = 0.18 + (nextStep - 29) * 0.022;
+    const effShatter = (useCat && nextStep >= ax.catalyst_safe_threshold_slot) ? 0 : rawShatter;
+
+    document.getElementById("simPlusVal").textContent = `+${forgeSim.plus}`;
+    document.getElementById("simRemSlots").textContent = Math.max(0, 50 - forgeSim.used);
+    document.getElementById("simNextProb").textContent = `${(nextProb * 100).toFixed(1)}%`;
+    document.getElementById("simIngotLeft").textContent = forgeSim.ingotsLeft;
+    document.getElementById("simShatterRisk").textContent = `碎剑风险: ${(effShatter * 100).toFixed(1)}%`;
+    document.getElementById("simForgeLog").textContent = forgeSim.log;
+
+    const badge = document.getElementById("simForgeStatusBadge");
+    if (forgeSim.shattered) { badge.textContent = "已碎裂"; badge.className = "px-2 py-0.5 rounded-sm text-xs font-mono-num font-bold bg-rose-100 text-rose-700 border border-rose-300"; }
+    else if (forgeSim.used >= 50) { badge.textContent = "寿命耗尽"; badge.className = "px-2 py-0.5 rounded-sm text-xs font-mono-num font-bold bg-slate-200 text-slate-700 border border-slate-300"; }
+    else { badge.textContent = "可锤炼"; badge.className = "px-2 py-0.5 rounded-sm text-xs font-mono-num font-bold bg-emerald-100 text-emerald-700 border border-emerald-300"; }
+
+    document.getElementById("forgeSlotsGrid").innerHTML = forgeSim.slots.map((st, idx) => {
+      let cls = "bg-slate-200/80 border-slate-300";
+      if (st === "success") cls = "bg-gradient-to-br from-[#f3bc49] to-[#c98414] border-amber-500 shadow-sm";
+      else if (st === "fail") cls = "bg-rose-500/85 border-rose-600";
+      return `<div class="h-4 rounded-[3px] border ${cls} transition-all" title="槽位 #${idx + 1}: ${st === 'success' ? '成功' : st === 'fail' ? '永久废槽' : '未锤炼'}"></div>`;
+    }).join("");
+  }
+
+  function doForgeHammer(times) {
+    if (forgeSim.shattered) { showToast("武器已碎裂，请点击重新锻造"); return; }
+    const useCat = document.getElementById("simUseCatalyst").checked;
+    let succCount = 0, failCount = 0;
+    for (let i = 0; i < times; i++) {
+      if (forgeSim.used >= 50 || forgeSim.shattered) break;
+      const target = forgeSim.plus + 1, p = forgeStepSuccessProb(target);
+      if (Math.random() <= p) { forgeSim.slots[forgeSim.used] = "success"; forgeSim.plus++; succCount++; }
+      else {
+        forgeSim.slots[forgeSim.used] = "fail"; failCount++;
+        let rawShatter = 0;
+        if (target > 15 && target < ax.catalyst_safe_threshold_slot) rawShatter = (target - 15) * 0.012;
+        else if (target >= ax.catalyst_safe_threshold_slot) rawShatter = 0.18 + (target - 29) * 0.022;
+        if (!(useCat && target >= ax.catalyst_safe_threshold_slot) && Math.random() < rawShatter) {
+          forgeSim.shattered = true; forgeSim.used++;
+          forgeSim.log = `💥 惨烈！强化 +${target} 失败且无防碎触媒，武器彻底碎裂化作光屑！`;
+          renderForgeSimUI(); return;
+        }
+      }
+      forgeSim.used++;
+    }
+    forgeSim.log = `锤炼完成：成功 ${succCount} 次，废槽 ${failCount} 格。当前 +${forgeSim.plus}（剩余 ${50 - forgeSim.used} 槽）。`;
+    renderForgeSimUI();
+  }
+
+  function renderPoiseStage() {
+    const res = calcBossMaxPoise(appState.poiseLv, appState.poiseParty, appState.poiseBreaks);
+    document.getElementById("poiseLvVal").textContent = `Lv.${appState.poiseLv}`;
+    document.getElementById("poisePartyVal").textContent = `${appState.poiseParty} 人`;
+    document.getElementById("poiseBreakVal").textContent = `k = ${appState.poiseBreaks}`;
+    document.getElementById("poiseMaxReadout").textContent = res.maxPoise.toLocaleString();
+    document.getElementById("poiseRaidScaleVal").textContent = `${res.raidScale}x`;
+    document.getElementById("poiseAdaptVal").textContent = `${res.adapt}x`;
+    document.getElementById("poiseExposedVal").textContent = `${ax.poise_exposed_duration_sec.toFixed(1)}s (${Math.round(ax.poise_exposed_duration_sec * 60)}F)`;
+    document.getElementById("poiseBarFill").style.width = `${Math.max(8, Math.min(100, (res.maxPoise / 12000) * 100))}%`;
+
+    const pCounts = [1, 4, 6, 12, 18, 24, 36, 48];
+    const ctx1 = document.getElementById("poiseCurveChart").getContext("2d");
+    if (charts.poise) charts.poise.destroy();
+    charts.poise = new Chart(ctx1, {
+      type: "line",
+      data: {
+        labels: pCounts.map(p => `${p}人`),
+        datasets: [
+          { label: "首次破韧 (k=0)", data: pCounts.map(p => calcBossMaxPoise(appState.poiseLv, p, 0).maxPoise), borderColor: "#0284c7", borderWidth: 2.2, tension: 0.3 },
+          { label: "第 3 次破韧 (k=2)", data: pCounts.map(p => calcBossMaxPoise(appState.poiseLv, p, 2).maxPoise), borderColor: "#d9941e", borderWidth: 2.2, tension: 0.3 }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: { duration: 200 },
+        plugins: { legend: { labels: { color: CHART_LIGHT_OPTS.legendColor, font: { size: 11, weight: "600" } } } },
+        scales: {
+          x: { ticks: { color: CHART_LIGHT_OPTS.tickColor, font: { size: 10 } }, grid: { color: CHART_LIGHT_OPTS.gridColor } },
+          y: { ticks: { color: CHART_LIGHT_OPTS.tickColor, font: { family: "JetBrains Mono", size: 10 } }, grid: { color: CHART_LIGHT_OPTS.gridColor } }
+        }
+      }
+    });
+
+    const maxS = 12.0;
+    const barRow = (label, dur, colorCls, note) => `
+      <div>
+        <div class="flex justify-between mb-1"><span class="font-semibold text-slate-700">${label}</span><span class="font-mono-num text-slate-600">${note}</span></div>
+        <div class="px-1"><div class="sao-bar-track h-3"><div class="sao-bar-fill ${colorCls}" style="width:${Math.min(100, (dur / maxS) * 100)}%"></div></div></div>
+      </div>
+    `;
+    const paraCloak = Math.max(ax.switch_base_cloak_sec, 5.0 + ax.switch_control_buffer_sec);
+    document.getElementById("switchTimelineBars").innerHTML =
+      barRow("突进救援者 · 个人 Switch 冷却", ax.personal_switch_cd_sec, "bg-amber-500", `${ax.personal_switch_cd_sec.toFixed(1)}s (${Math.round(ax.personal_switch_cd_sec * 60)}F)`) +
+      barRow("被救退后方 · 麻痹全周期仇恨屏蔽罩", paraCloak, "bg-sky-500", `${paraCloak.toFixed(1)}s (含 ${ax.switch_control_buffer_sec.toFixed(1)}s 喝药缓冲)`) +
+      barRow("被救退后方 · 喘息重整锁 (禁反手 Switch)", ax.switch_retreat_lock_sec, "bg-rose-500", `${ax.switch_retreat_lock_sec.toFixed(1)}s (封死四角风筝环)`);
+
+    const ts = [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4];
+    const ctx2 = document.getElementById("potionAggroChart").getContext("2d");
+    if (charts.potion) charts.potion.destroy();
+    charts.potion = new Chart(ctx2, {
+      type: "line",
+      data: { labels: ts.map(t => `${t}s`), datasets: [{ label: "1F / 100F 喝药嘲讽残留比例 (尺度完全重合)", data: ts.map(t => Number((Math.pow(0.5, t / ax.potion_flash_half_life_sec) * 100).toFixed(1))), borderColor: "#d9941e", backgroundColor: "rgba(217,148,30,0.16)", borderWidth: 2.2, fill: true, tension: 0.35 }] },
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: { duration: 200 },
+        plugins: { legend: { labels: { color: CHART_LIGHT_OPTS.legendColor, font: { size: 11, weight: "600" } } } },
+        scales: {
+          x: { ticks: { color: CHART_LIGHT_OPTS.tickColor, font: { family: "JetBrains Mono", size: 10 } }, grid: { color: CHART_LIGHT_OPTS.gridColor } },
+          y: { min: 0, max: 100, ticks: { color: CHART_LIGHT_OPTS.tickColor, callback: v => v + "%", font: { family: "JetBrains Mono", size: 10 } }, grid: { color: CHART_LIGHT_OPTS.gridColor } }
+        }
+      }
+    });
+  }
+
+  function renderRaidSnapshot(snap, res) {
+    document.getElementById("raidZoneBadge").textContent = `${res.zone.zone_id} · Lv.${res.zone.rec_clear_lv}`;
+    const cBadge = document.getElementById("raidCrystalBadge");
+    cBadge.textContent = res.zone.crystal_invalid_zone ? "反水晶无效化禁区" : "允许水晶瞬发";
+    cBadge.className = `px-2 py-0.5 rounded-sm text-[13px] font-semibold border ${res.zone.crystal_invalid_zone ? 'bg-rose-100 text-rose-700 border-rose-300' : 'bg-emerald-100 text-emerald-700 border-emerald-300'}`;
+
+    const stBadge = document.getElementById("raidBossStatusBadge");
+    if (snap.bossHp <= 0) { stBadge.textContent = "已讨伐 (BOSS DEFEATED)"; stBadge.className = "px-2 py-0.5 rounded-sm bg-emerald-100 text-emerald-800 text-[13px] font-mono-num font-bold"; }
+    else if (snap.exposed) { stBadge.textContent = "💥 破韧崩防暴露 (承伤×1.35)"; stBadge.className = "px-2 py-0.5 rounded-sm bg-amber-100 text-amber-800 text-[13px] font-mono-num font-bold"; }
+    else if (snap.bossEnraged) { stBadge.textContent = "🔥 狂暴模式"; stBadge.className = "px-2 py-0.5 rounded-sm bg-rose-100 text-rose-800 text-[13px] font-mono-num font-bold"; }
+    else { stBadge.textContent = "常态作战"; stBadge.className = "px-2 py-0.5 rounded-sm bg-slate-200 text-slate-700 text-[13px] font-mono-num font-semibold"; }
+
+    document.getElementById("raidFrameClock").textContent = `F${String(snap.frame).padStart(4, "0")} | ${snap.tSec.toFixed(2)}s`;
+    const hpPct = (snap.bossHp / snap.bossMaxHp) * 100;
+    document.getElementById("raidBossHpText").textContent = `${Math.round(snap.bossHp).toLocaleString()} / ${Math.round(snap.bossMaxHp).toLocaleString()} (${hpPct.toFixed(1)}%)`;
+    document.getElementById("raidBossHpBar").style.width = `${hpPct}%`;
+    document.getElementById("raidEnrageMarker").style.left = `${ax.boss_enrage_hp_ratio * 100}%`;
+
+    const pPct = Math.min(100, (snap.poiseDmg / Math.max(1, snap.poiseMax)) * 100);
+    document.getElementById("raidBossPoiseText").textContent = snap.exposed ? "崩防暴露中!" : `${Math.round(snap.poiseDmg)} / ${Math.round(snap.poiseMax)}`;
+    document.getElementById("raidBossPoiseBar").style.width = `${snap.exposed ? 100 : pPct}%`;
+
+    document.getElementById("raidPartyGrid").innerHTML = snap.party.map(m => {
+      const pct = Math.max(0, Math.min(100, (m.hp / m.max_hp) * 100));
+      const hpColor = pct < 20 ? "bg-rose-500" : pct < 50 ? "bg-amber-400" : "bg-emerald-500";
+      const tags = [];
+      if (m.menu_locked) tags.push(`<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 font-semibold">麻痹锁菜单</span>`);
+      if (m.cloak > 0) tags.push(`<span class="px-1.5 py-0.5 rounded bg-sky-100 text-sky-700 font-semibold">屏蔽 ${m.cloak.toFixed(1)}s</span>`);
+      if (m.potion_cast_f > 0) tags.push(`<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold">拔塞 ${m.potion_cast_f}F</span>`);
+      if (m.locked_delay_f > 0) tags.push(`<span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 font-semibold">硬直 ${m.locked_delay_f}F</span>`);
+      return `
+        <div class="sao-subcard p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <div><div class="text-xs font-bold text-slate-900">${m.short}</div><div class="text-xs text-slate-600">${m.role}</div></div>
+            <span class="text-xs font-mono-num font-bold text-amber-700">仇恨 ${m.hate.toLocaleString()}</span>
+          </div>
+          <div>
+            <div class="flex justify-between text-xs font-mono-num text-slate-600 mb-1"><span>HP ${m.hp.toLocaleString()}</span><span>${pct.toFixed(0)}%</span></div>
+            <div class="px-0.5"><div class="sao-bar-track h-2.5"><div class="sao-bar-fill ${hpColor}" style="width:${pct}%"></div></div></div>
+          </div>
+          <div class="flex flex-wrap gap-1 text-xs min-h-[18px]">${tags.join("") || '<span class="text-slate-600">状态正常</span>'}</div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function renderRaidLogsAndLoot(res, upToFrame = Infinity) {
+    const visibleLogs = res.logs.filter(l => l.frame <= upToFrame);
+    const toneMap = { gold: "text-amber-800 bg-amber-50 border-amber-200", rose: "text-rose-800 bg-rose-50 border-rose-200", cyan: "text-sky-800 bg-sky-50 border-sky-200", emerald: "text-emerald-800 bg-emerald-50 border-emerald-200", amber: "text-amber-900 bg-amber-50 border-amber-200" };
+    document.getElementById("raidLogContainer").innerHTML = visibleLogs.map(l => `
+      <div class="px-2.5 py-1.5 rounded border ${toneMap[l.tone] || 'text-slate-700 bg-white border-slate-200'}">
+        <span class="opacity-65 mr-1.5">[${l.tSec.toFixed(2)}s | F${String(l.frame).padStart(4, "0")}]</span>${l.text}
+      </div>
+    `).join("") || `<div class="text-slate-600">等待战斗事件...</div>`;
+
+    document.getElementById("raidLootSummary").innerHTML = `
+      <div class="p-2.5 rounded bg-amber-50 border border-amber-300 text-amber-950 leading-relaxed font-medium">${res.laNote}</div>
+      <div class="grid grid-cols-2 gap-2 font-mono-num text-[13px] mt-2">
+        <div class="p-2 rounded bg-white border border-slate-200"><span class="text-slate-600 block">LA 归属</span><b class="text-amber-700">${res.laWinner} (${res.laSlots}槽)</b></div>
+        <div class="p-2 rounded bg-white border border-slate-200"><span class="text-slate-600 block">全场战术 MVP</span><b class="text-sky-700">${res.mvp}</b></div>
+      </div>
+    `;
+    document.getElementById("raidMemberLootList").innerHTML = res.members.map(m => `
+      <div class="flex items-center justify-between py-1 border-b border-slate-200/80 last:border-0">
+        <span class="font-semibold text-slate-800">${m.short} <span class="px-1.5 py-0.5 rounded bg-slate-900 font-mono-num text-xs text-[#f3bc49] ml-1">${m.rank}</span></span>
+        <span class="font-mono-num text-slate-600">贡献 ${m.contribPct}% · ${m.gotIngot ? '<b class="text-sky-700">💎爆神圣矿石</b>' : `矿石率 ${m.ingotProbPct}%`}</span>
+      </div>
+    `).join("");
+  }
+
+  function runAndDisplayRaid(animate = false) {
+    if (raidAnimTimer) { clearInterval(raidAnimTimer); raidAnimTimer = null; }
+    const zonesData = buildAllZones();
+    const fl = Math.max(1, Math.min(100, parseInt(document.getElementById("raidFloorInput").value, 10) || 75));
+    const seed = parseInt(document.getElementById("raidSeedInput").value, 10) || 2026;
+    const res = runRaidSimulation(zonesData.ground[fl - 1], seed, appState.laMode, appState.deathMode);
+    lastRaidResult = res;
+    if (!animate) {
+      renderRaidSnapshot(res.snapshots[res.snapshots.length - 1], res);
+      renderRaidLogsAndLoot(res, Infinity);
+      document.getElementById("playRaidAnimLabel").textContent = "逐帧动画回放";
+      return;
+    }
+    let idx = 0;
+    document.getElementById("playRaidAnimLabel").textContent = "回放中...";
+    raidAnimTimer = setInterval(() => {
+      if (idx >= res.snapshots.length) { clearInterval(raidAnimTimer); raidAnimTimer = null; document.getElementById("playRaidAnimLabel").textContent = "逐帧动画回放"; return; }
+      const snap = res.snapshots[idx];
+      renderRaidSnapshot(snap, res); renderRaidLogsAndLoot(res, snap.frame); idx++;
+    }, 90);
+  }
+
+  function recomputeAll(refreshRaid = false) {
+    const zonesData = buildAllZones(), edges = buildConnectEdges(), audit = runCardinalAudit(zonesData, edges);
+    // Always keep header audit badge & active stage in sync; avoid rebuilding hidden charts while dragging sliders for 60fps smoothness
+    if (appState.activeStage === "overview") renderOverview(zonesData, audit);
+    else {
+      const failCount = 12 - audit.checks.filter(c => c.pass).length;
+      const badge = document.getElementById("auditBadgeBtn"), dot = document.getElementById("auditDot"), txt = document.getElementById("auditBadgeText");
+      if (failCount === 0) {
+        badge.className = "flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-xs font-semibold transition-all cursor-pointer bg-emerald-50 border-emerald-400/70 text-emerald-800 shadow-sm";
+        dot.className = "sao-diamond bg-emerald-500 shadow-[0_0_8px_#10b981]";
+        txt.textContent = "12/12 红线通过";
+      } else {
+        badge.className = "flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-xs font-semibold transition-all cursor-pointer bg-rose-50 border-rose-400 text-rose-800 shadow-sm";
+        dot.className = "sao-diamond bg-rose-500 animate-pulse shadow-[0_0_8px_#f43f5e]";
+        txt.textContent = `${failCount} 项红线告警`;
+      }
+    }
+    if (appState.activeStage === "balance") renderBalanceStage(zonesData);
+    if (appState.activeStage === "frames") renderFramesStage(edges);
+    if (appState.activeStage === "forge") renderForgeStage();
+    if (appState.activeStage === "poise") renderPoiseStage();
+    if ((appState.activeStage === "raid" && refreshRaid) || !lastRaidResult) runAndDisplayRaid(false);
+  }
+
+  function updateGroupTabUI() {
+    document.querySelectorAll(".param-group-btn").forEach(b => b.classList.toggle("active", b.dataset.group === appState.activeGroup));
+  }
+
+  function switchStage(stageId) {
+    appState.activeStage = stageId;
+    document.querySelectorAll(".nav-tab").forEach(t => t.classList.toggle("active", t.dataset.stage === stageId));
+    document.querySelectorAll(".stage-panel").forEach(sec => sec.classList.toggle("hidden", sec.id !== `stage-${stageId}`));
+    recomputeAll(false);
+  }
+
+  function applyPreset(name) {
+    ax = { ...DEFAULT_AXIOMS };
+    if (name === "canon") { appState.laMode = "CANON_BEATER"; appState.deathMode = "ABSOLUTE_WIPE"; showToast("已切换：原著铁人模式 (封弊者灰标 + 绝对清零)"); }
+    else if (name === "fair") { appState.laMode = "MODERN_FAIR"; appState.deathMode = "IRONMAN_LEGACY_ECHO"; showToast("已切换：现代公平团本模式 (防毒瘤拦截 + 遗物继承)"); }
+    else if (name === "stress") { ax.atk_str_linear = 2.25; ax.poise_raid_exp = 0.52; ax.forge_decay_rate = 0.0065; ax.boss_enrage_atk_mult = 1.72; showToast("已加载：红线压测预设 — 观察 12 维审计实时告警！"); }
+    else { appState.laMode = "CANON_BEATER"; appState.deathMode = "IRONMAN_LEGACY_ECHO"; showToast("已恢复：Project CARDINAL v7.3 黄金母盘默认配置"); }
+    document.getElementById("laModeSelect").value = appState.laMode;
+    document.getElementById("deathModeSelect").value = appState.deathMode;
+    document.querySelectorAll(".preset-btn").forEach(b => {
+      const act = b.dataset.preset === name;
+      const isStress = b.dataset.preset === "stress";
+      b.classList.toggle("bg-white", act);
+      b.classList.toggle("shadow-sm", act);
+      b.classList.toggle("font-semibold", act);
+      if (!isStress) {
+        b.classList.toggle("text-slate-900", act);
+        b.classList.toggle("text-slate-600", !act);
+      }
+    });
+    if (forgeSim.used === 0) forgeSim.ingotsLeft = ax.max_ingot_slot_restores;
+    renderParamSliders();
+    recomputeAll(true);
+  }
+
+  function renderExportContent() {
+    const pre = document.getElementById("exportCodePreview");
+    if (appState.exportFmt === "python") {
+      pre.textContent = [
+        `@dataclass(frozen=True)`,
+        `class CardinalAxiomsV73:`,
+        `    schema_version: str = "${ax.schema_version}"`,
+        `    fps: int = ${ax.fps}`,
+        `    hp_quad: float = ${ax.hp_quad}`,
+        `    atk_str_linear: float = ${ax.atk_str_linear}`,
+        `    wpn_str_base_floor: float = ${ax.wpn_str_base_floor}`,
+        `    agi_crit_per_pt: float = ${ax.agi_crit_per_pt}`,
+        `    agi_delay_cut_per_pt: float = ${ax.agi_delay_cut_per_pt}`,
+        `    agi_evasion_per_pt: float = ${ax.agi_evasion_per_pt}`,
+        `    dr_base_cap: float = ${ax.dr_base_cap}`,
+        `    dr_overlevel_max_cap: float = ${ax.dr_overlevel_max_cap}`,
+        `    battle_healing_lv_slope: float = ${ax.battle_healing_lv_slope}`,
+        `    just_frame_window_f: int = ${ax.just_frame_window_f}`,
+        `    same_wpn_connect_cut_ratio: float = ${ax.same_wpn_connect_cut_ratio}`,
+        `    cross_bridge_connect_cut_ratio: float = ${ax.cross_bridge_connect_cut_ratio}`,
+        `    martial_bridge_cd_sec: float = ${ax.martial_bridge_cd_sec}`,
+        `    no_roll_cancel_threshold_f: int = ${ax.no_roll_cancel_threshold_f}`,
+        `    potion_uncork_frames: int = ${ax.potion_uncork_frames}`,
+        `    potion_flash_half_life_sec: float = ${ax.potion_flash_half_life_sec}`,
+        `    switch_base_cloak_sec: float = ${ax.switch_base_cloak_sec}`,
+        `    personal_switch_cd_sec: float = ${ax.personal_switch_cd_sec}`,
+        `    switch_retreat_lock_sec: float = ${ax.switch_retreat_lock_sec}`,
+        `    poise_raid_exp: float = ${ax.poise_raid_exp}`,
+        `    poise_adapt_step: float = ${ax.poise_adapt_step}`,
+        `    poise_exposed_duration_sec: float = ${ax.poise_exposed_duration_sec}`,
+        `    up_sharpness_atk_pct: float = ${ax.up_sharpness_atk_pct}`,
+        `    catalyst_safe_threshold_slot: int = ${ax.catalyst_safe_threshold_slot}`,
+        `    max_ingot_slot_restores: int = ${ax.max_ingot_slot_restores}`,
+        `    boss_enrage_hp_ratio: float = ${ax.boss_enrage_hp_ratio}`,
+        `    boss_enrage_atk_mult: float = ${ax.boss_enrage_atk_mult}`,
+        `    la_min_contrib_ratio: float = ${ax.la_min_contrib_ratio}`,
+        `    unique_echo_power_ratio: float = ${ax.unique_echo_power_ratio}`,
+        `    legacy_proficiency_retain_ratio: float = ${ax.legacy_proficiency_retain_ratio}`
+      ].join("\n");
+    } else {
+      pre.textContent = JSON.stringify({ la_mode: appState.laMode, death_rule_mode: appState.deathMode, axioms: ax }, null, 2);
+    }
+  }
+
+  function init() {
+    initAincradParticles();
+    const wSel = document.getElementById("balWeaponSelect");
+    wSel.innerHTML = Object.entries(WEAPON_TREE_SCALING).map(([k, v]) => `<option value="${k}">${v[0]} (γ=${v[1]})</option>`).join("");
+    wSel.value = appState.balWeapon;
+
+    const sOpt = SWORD_SKILLS_DB.map(s => `<option value="${s.ss_id}">[${WEAPON_TREE_SCALING[s.weapon_tree][0]}] ${s.name_cn} (${s.start_stance}→${s.end_stance}, ${s.base_delay_f}F)</option>`).join("");
+    document.getElementById("skillASelect").innerHTML = sOpt;
+    document.getElementById("skillBSelect").innerHTML = sOpt;
+    document.getElementById("skillASelect").value = appState.skillA;
+    document.getElementById("skillBSelect").value = appState.skillB;
+
+    document.querySelectorAll(".nav-tab").forEach(btn => btn.addEventListener("click", () => switchStage(btn.dataset.stage)));
+    document.querySelectorAll(".param-group-btn").forEach(btn => btn.addEventListener("click", () => { appState.activeGroup = btn.dataset.group; updateGroupTabUI(); renderParamSliders(); }));
+    document.querySelectorAll(".preset-btn").forEach(btn => btn.addEventListener("click", () => applyPreset(btn.dataset.preset)));
+
+    document.querySelectorAll(".zone-scope-tab").forEach(btn => {
+      btn.addEventListener("click", () => {
+        appState.activeZoneScope = btn.dataset.zoneScope;
+        document.querySelectorAll(".zone-scope-tab").forEach(x => {
+          const act = x.dataset.zoneScope === appState.activeZoneScope;
+          x.className = act ? "zone-scope-tab px-2.5 py-1 rounded text-xs font-semibold bg-gradient-to-r from-[#eab03c] to-[#c98414] text-white shadow-sm" : "zone-scope-tab px-2.5 py-1 rounded text-xs font-medium text-slate-600 hover:text-slate-900";
+        });
+        recomputeAll(false);
+      });
+    });
+
+    document.querySelectorAll(".curve-tab").forEach(btn => {
+      btn.addEventListener("click", () => {
+        appState.activeCurve = btn.dataset.curve;
+        document.querySelectorAll(".curve-tab").forEach(x => {
+          const act = x.dataset.curve === appState.activeCurve;
+          x.className = `curve-tab px-2.5 py-1 rounded text-xs ${act ? 'font-semibold bg-white text-slate-900 shadow-sm' : 'font-medium text-slate-600 hover:text-slate-900'}`;
+        });
+        recomputeAll(false);
+      });
+    });
+
+    document.getElementById("auditBadgeBtn").addEventListener("click", () => { switchStage("overview"); document.getElementById("auditGrid").scrollIntoView({ behavior: "smooth", block: "center" }); });
+    document.getElementById("toggleParamsMobileBtn").addEventListener("click", () => document.getElementById("paramSidebar").classList.toggle("hidden"));
+    document.getElementById("resetAllBtn").addEventListener("click", () => applyPreset("gold"));
+    document.getElementById("laModeSelect").addEventListener("change", e => { appState.laMode = e.target.value; runAndDisplayRaid(false); });
+    document.getElementById("deathModeSelect").addEventListener("change", e => { appState.deathMode = e.target.value; runAndDisplayRaid(false); });
+
+    document.getElementById("balFloorSlider").addEventListener("input", e => { appState.balFloor = parseInt(e.target.value, 10); e.target.style.setProperty("--pct", `${((appState.balFloor - 1) / 99) * 100}%`); recomputeAll(false); });
+    document.getElementById("balWeaponSelect").addEventListener("change", e => { appState.balWeapon = e.target.value; recomputeAll(false); });
+    document.getElementById("balSplitSlider").addEventListener("input", e => { appState.balSplit = parseInt(e.target.value, 10); e.target.style.setProperty("--pct", `${((appState.balSplit - 10) / 80) * 100}%`); recomputeAll(false); });
+
+    document.getElementById("skillASelect").addEventListener("change", e => { appState.skillA = e.target.value; recomputeAll(false); });
+    document.getElementById("skillBSelect").addEventListener("change", e => { appState.skillB = e.target.value; recomputeAll(false); });
+
+    document.getElementById("forgeSlotsInput").addEventListener("input", e => { appState.forgeTotalSlots = Math.max(8, Math.min(50, parseInt(e.target.value, 10) || 50)); renderForgeStage(); });
+    document.getElementById("simUseCatalyst").addEventListener("change", () => renderForgeSimUI());
+    document.getElementById("simHammer1Btn").addEventListener("click", () => doForgeHammer(1));
+    document.getElementById("simHammer10Btn").addEventListener("click", () => doForgeHammer(10));
+    document.getElementById("simRestoreIngotBtn").addEventListener("click", () => {
+      if (forgeSim.shattered) { showToast("已碎裂的武器无法用矿石修复"); return; }
+      if (forgeSim.ingotsLeft <= 0) { showToast("单把武器已达神圣结晶矿石修复上限"); return; }
+      const failIdx = forgeSim.slots.indexOf("fail");
+      if (failIdx === -1) { showToast("当前没有可修复的失败废槽"); return; }
+      forgeSim.slots.splice(failIdx, 1); forgeSim.slots.push("empty");
+      forgeSim.used = Math.max(0, forgeSim.used - 1); forgeSim.ingotsLeft--;
+      forgeSim.log = `💎 消耗 1 颗【神圣结晶矿石】！成功修复 1 格不可逆废槽，剩余可修 ${forgeSim.ingotsLeft} 次。`;
+      renderForgeSimUI();
+    });
+    document.getElementById("simForgeResetBtn").addEventListener("click", () => {
+      forgeSim = { slots: Array(50).fill("empty"), plus: 0, used: 0, shattered: false, ingotsLeft: ax.max_ingot_slot_restores, log: "已重置为全新 50 槽白板神兵，准备开锤！" };
+      renderForgeSimUI();
+    });
+
+    document.getElementById("poiseLvSlider").addEventListener("input", e => { appState.poiseLv = parseInt(e.target.value, 10); e.target.style.setProperty("--pct", `${((appState.poiseLv - 10) / 120) * 100}%`); renderPoiseStage(); });
+    document.getElementById("poisePartySlider").addEventListener("input", e => { appState.poiseParty = parseInt(e.target.value, 10); e.target.style.setProperty("--pct", `${((appState.poiseParty - 1) / 47) * 100}%`); renderPoiseStage(); });
+    document.getElementById("poiseBreakSlider").addEventListener("input", e => { appState.poiseBreaks = parseInt(e.target.value, 10); e.target.style.setProperty("--pct", `${(appState.poiseBreaks / 6) * 100}%`); renderPoiseStage(); });
+
+    document.getElementById("runRaidInstantBtn").addEventListener("click", () => runAndDisplayRaid(false));
+    document.getElementById("playRaidAnimBtn").addEventListener("click", () => runAndDisplayRaid(true));
+    document.getElementById("raidFloorInput").addEventListener("change", () => runAndDisplayRaid(false));
+    document.getElementById("raidSeedInput").addEventListener("change", () => runAndDisplayRaid(false));
+
+    const modal = document.getElementById("exportModal");
+    document.getElementById("openExportBtn").addEventListener("click", () => { renderExportContent(); modal.classList.remove("hidden"); modal.classList.add("flex"); });
+    document.getElementById("closeExportBtn").addEventListener("click", () => { modal.classList.add("hidden"); modal.classList.remove("flex"); });
+    modal.addEventListener("click", e => { if (e.target === modal) { modal.classList.add("hidden"); modal.classList.remove("flex"); } });
+    document.querySelectorAll(".exp-fmt-btn").forEach(b => {
+      b.addEventListener("click", () => {
+        appState.exportFmt = b.dataset.expfmt;
+        document.querySelectorAll(".exp-fmt-btn").forEach(x => {
+          const act = x.dataset.expfmt === appState.exportFmt;
+          x.className = `exp-fmt-btn px-3 py-1 rounded text-xs border ${act ? 'font-semibold bg-amber-100 text-amber-900 border-amber-400' : 'font-medium bg-white text-slate-600 border-slate-300'}`;
+        });
+        renderExportContent();
+      });
+    });
+    document.getElementById("copyExportBtn").addEventListener("click", () => {
+      const txt = document.getElementById("exportCodePreview").textContent;
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(() => showToast("已复制到剪贴板")).catch(() => fallbackCopy(txt));
+      else fallbackCopy(txt);
+    });
+    document.getElementById("downloadJsonBtn").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify({ la_mode: appState.laMode, death_rule_mode: appState.deathMode, axioms: ax }, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob), a = document.createElement("a");
+      a.href = url; a.download = "cardinal_v7_3_axioms_tuned.json"; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+      showToast("已导出 cardinal_v7_3_axioms_tuned.json");
+    });
+
+    function fallbackCopy(text) {
+      const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); showToast("已复制到剪贴板"); } catch (_) { showToast("复制失败，请手动选中复制"); }
+      document.body.removeChild(ta);
+    }
+
+    renderParamSliders();
+    recomputeAll(true);
+    if (window.lucide) window.lucide.createIcons();
+  }
+
+  window.addEventListener("DOMContentLoaded", init);
+})();
+</script>
+</body>
+</html>
