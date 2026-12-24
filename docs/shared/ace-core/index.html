@@ -553,7 +553,7 @@
               <span id="kpiForgeTag" class="px-2 py-0.5 rounded-sm text-xs font-mono-num font-bold bg-emerald-100 text-emerald-700 border border-emerald-300">收敛</span>
             </div>
             <div class="mt-2.5 flex items-baseline gap-1.5">
-              <span id="kpiForgeNat" class="font-sao text-3xl font-bold text-[#c98414] leading-none">+9.38</span>
+              <span id="kpiForgeNat" class="font-sao text-3xl font-bold text-[#c98414] leading-none">+9.40</span>
               <span id="kpiForgeSubLabel" class="text-xs text-slate-600">10 槽期望</span>
             </div>
             <div class="mt-3 pt-2 border-t border-slate-200/80 text-[13px] text-slate-600 flex justify-between font-mono-num">
@@ -1074,7 +1074,7 @@
     schema_version: "7.3.0-aincrad-gold-master",
     currency_unit: "Col",
     fps: 60, stat_points_per_level: 3,
-    s16_base_str: 10, s16_base_agi: 10, s16_str_per_level: 1.5, s16_agi_per_level: 1.5,
+    s16_base_str: 10, s16_base_agi: 10, s16_str_per_level: 1.5, s16_agi_per_level: 1.5, s16_str_req_per_kg_per_act: 6,
     hp_base: 260.0, hp_linear: 24.0, hp_quad: 2.02, heavy_passive_hp_bonus: 1.12,
     atk_base_const: 10.0, atk_str_linear: 1.55, atk_lv_quad: 0.042, wpn_str_base_floor: 0.85,
     wpn_raw_bare_ratio: 1.95,
@@ -1184,6 +1184,10 @@
     WARHAMMER: ["单手战锤", 0.36, 0.56],
     TWO_HAND_AXE: ["双手巨斧", 0.40, 0.62]
   };
+  const WEAPON_TREE_WEIGHT_KG = {
+    RAPIER: 0.9, ONE_HAND_SWORD: 1.45, DUAL_BLADES: 2.5,
+    POLEARM: 2.6, MARTIAL_ARTS: 0.0, WARHAMMER: 2.6, TWO_HAND_AXE: 2.9
+  };
 
   const ECOLOGY_TEMPLATES = [
     ["BEAST_KOBOLD", 1.30, 1.05, 0.85, 5, 7, "BLEED"],
@@ -1194,12 +1198,21 @@
     ["DEMON_GENERAL", 1.10, 1.15, 1.05, 9, 10, "BLEED"]
   ];
 
-  const AILMENTS_DB = {
+  const AILMENTS_ALT_DB = {
     PARALYSIS: { id: "PARALYSIS", name: "神经麻痹", base: 100, lv: 2.4, strW: 0.15, agiW: 0.45, decay: 6.0, dur: 5.0, menuLock: true, actDis: true, drain: 0.0, vuln: 1.20 },
     STUN: { id: "STUN", name: "震荡眩晕", base: 115, lv: 2.8, strW: 0.50, agiW: 0.10, decay: 9.0, dur: 3.5, menuLock: true, actDis: true, drain: 0.0, vuln: 1.25 },
     DEADLY_POISON: { id: "DEADLY_POISON", name: "腐心猛毒", base: 120, lv: 2.5, strW: 0.25, agiW: 0.35, decay: 5.0, dur: 8.0, menuLock: false, actDis: false, drain: 0.035, vuln: 1.05 },
     BLEED: { id: "BLEED", name: "动脉出血", base: 105, lv: 2.3, strW: 0.40, agiW: 0.20, decay: 7.0, dur: 6.0, menuLock: false, actDis: false, drain: 0.028, vuln: 1.10 }
   };
+  const AILMENTS_S16_DB = {
+    PARALYSIS: { ...AILMENTS_ALT_DB.PARALYSIS, dur: 10.0, drain: 0.0 },
+    STUN: { ...AILMENTS_ALT_DB.STUN, dur: 1.2, drain: 0.0 },
+    DEADLY_POISON: { ...AILMENTS_ALT_DB.DEADLY_POISON, dur: 30.0, drain: 0.005 },
+    BLEED: { ...AILMENTS_ALT_DB.BLEED, dur: 20.0, drain: 0.004 }
+  };
+  function activeAilmentsDb() {
+    return ax.profile === "s16_default" ? AILMENTS_S16_DB : AILMENTS_ALT_DB;
+  }
 
   const SWORD_SKILLS_DB = [
     ["SS_1H_01_SLANT","ONE_HAND_SWORD","T1","A_CONNECT","斜斩",1,10,"SLASH",1,1.75,2.5,8,14,18,"RIGHT","LOW",12,1,0.00,1.00,"NONE",0],
@@ -1358,10 +1371,20 @@
     return Math.min(cap, armor / (armor + armorK(attackerLv)));
   }
 
-  function calcCombatantSheet(lv, strPt, agiPt, wpnCraftedBase, weaponTree = "ONE_HAND_SWORD", baseArmorDr = ax.dr_bal_swordsman, qSlots = 0) {
-    const [, strGamma, reqShare] = WEAPON_TREE_SCALING[weaponTree] || ["单手直剑", 0.22, 0.35];
-    const totPts = totalStatPoints(lv);
-    const minStrReq = reqShare >= 0.50 ? Math.round(totPts * reqShare) : 0;
+  function heavyWeaponMinStrReq(lv, weaponTree = "WARHAMMER", floorIdx = null, weaponWeightKg = null) {
+    const [, , reqShare] = WEAPON_TREE_SCALING[weaponTree] || ["单手直剑", 0.22, 0.35];
+    if (reqShare < 0.50) return 0;
+    if (ax.free_stat_points_enabled) return Math.round(totalStatPoints(lv) * reqShare);
+    const wKg = weaponWeightKg === null ? (WEAPON_TREE_WEIGHT_KG[weaponTree] ?? 2.6) : weaponWeightKg;
+    const act = floorIdx !== null
+      ? Math.min(10, Math.max(1, Math.ceil(Math.max(1, floorIdx) / 10.0)))
+      : Math.min(10, Math.max(1, Math.ceil(Math.max(1, lv - 7) / 12.0)));
+    return Math.round(ax.s16_str_req_per_kg_per_act * act * wKg);
+  }
+
+  function calcCombatantSheet(lv, strPt, agiPt, wpnCraftedBase, weaponTree = "ONE_HAND_SWORD", baseArmorDr = ax.dr_bal_swordsman, qSlots = 0, floorIdx = null, weaponWeightKg = null) {
+    const [, strGamma] = WEAPON_TREE_SCALING[weaponTree] || ["单手直剑", 0.22, 0.35];
+    const minStrReq = heavyWeaponMinStrReq(lv, weaponTree, floorIdx, weaponWeightKg);
     const underStrPenalty = minStrReq > 0 && strPt < minStrReq;
     const bareAtk = ax.atk_base_const + ax.atk_str_linear * strPt + ax.atk_lv_quad * lv * lv;
     const strWpnMult = ax.wpn_str_base_floor + strGamma * (strPt / (80.0 + lv * 1.45));
@@ -1387,8 +1410,12 @@
     return Number(Math.max(ax.forge_min_prob, 0.99 - ax.forge_decay_rate * (targetPlus - 1)).toFixed(4));
   }
 
-  function calcForgeDistribution(totalSlots, extraIngots = 0) {
-    const maxCap = Math.max(1, totalSlots);
+  function calcForgeDistribution(totalSlots, extraIngots = 0, maxPlusCap = null, isSpecial = false) {
+    let capLimit;
+    if (maxPlusCap !== null) capLimit = maxPlusCap;
+    else if (ax.use_s16_enhance_cap) capLimit = isSpecial ? ax.s16_enhance_level_cap_special : ax.s16_enhance_level_cap;
+    else capLimit = 50;
+    const maxCap = Math.max(1, Math.min(totalSlots, capLimit));
     const totalRolls = totalSlots + Math.min(ax.max_ingot_slot_restores, extraIngots);
     let dp = new Array(maxCap + 1).fill(0.0);
     dp[0] = 1.0;
@@ -1405,7 +1432,7 @@
     }
     let expVal = 0;
     for (let k = 0; k <= maxCap; k++) expVal += k * dp[k];
-    return { expected: Number(expVal.toFixed(2)), dp };
+    return { expected: Number(expVal.toFixed(2)), dp, maxCap };
   }
 
   function calcBossMaxPoise(bossLv, partySize, breakCount = 0) {
@@ -1422,7 +1449,7 @@
   }
 
   function calcAilmentThreshold(ailmentId, lv, strPt, agiPt, procCount = 0) {
-    const sp = AILMENTS_DB[ailmentId];
+    const sp = activeAilmentsDb()[ailmentId];
     const raw = sp.base + sp.lv * lv + sp.strW * strPt + sp.agiW * agiPt;
     return Math.round(raw * Math.min(ax.ailment_adapt_cap, 1.0 + procCount * ax.ailment_adapt_step));
   }
@@ -1436,18 +1463,23 @@
     const [bStr, bAgi] = defaultStatsForRole(recLv, "balanced");
     const [sStr, sAgi] = defaultStatsForRole(recLv, "striker");
     const [gStr, gAgi] = defaultStatsForRole(recLv, "guardian");
-    const slotsNormal = Math.min(ax.max_normal_weapon_slots, Math.round(6 + 0.425 * (effFloor - 1)));
-    const slotsLaUnique = Math.min(50, slotsNormal + ax.la_bonus_upgrade_slots);
-    const cacheKey = `${slotsNormal}_0`;
-    if (!(cacheKey in forgeCache)) forgeCache[cacheKey] = calcForgeDistribution(slotsNormal, 0).expected;
+    const normalCap = ax.use_s16_enhance_cap ? ax.s16_enhance_level_cap : ax.max_normal_weapon_slots;
+    const specialCap = ax.use_s16_enhance_cap ? ax.s16_enhance_level_cap_special : 50;
+    const slotsNormal = Math.min(normalCap, Math.round(6 + 0.425 * (effFloor - 1)));
+    const slotsLaUnique = Math.min(specialCap, slotsNormal + ax.la_bonus_upgrade_slots);
+    const cacheKey = `${slotsNormal}_0_${normalCap}`;
+    if (!(cacheKey in forgeCache)) forgeCache[cacheKey] = calcForgeDistribution(slotsNormal, 0, null, false).expected;
     const expPlusNormal = forgeCache[cacheKey];
+    const laCacheKey = `${slotsLaUnique}_3_${specialCap}`;
+    if (!(laCacheKey in forgeCache)) forgeCache[laCacheKey] = calcForgeDistribution(slotsLaUnique, 3, null, true).expected;
+    const expPlusLaIngot = forgeCache[laCacheKey];
     const sSlots = Math.round(expPlusNormal * 0.55);
     const qSlots = Math.round(expPlusNormal * 0.25);
 
     const bareRef = ax.atk_base_const + ax.atk_str_linear * bStr + ax.atk_lv_quad * recLv * recLv;
     const wpnRaw = Math.max(22, Math.round(bareRef * ax.wpn_raw_bare_ratio));
     const wpnCrafted = wpnRaw * 1.12 * (1.0 + sSlots * ax.up_sharpness_atk_pct);
-    const balSheet = calcCombatantSheet(recLv, bStr, bAgi, wpnCrafted, "ONE_HAND_SWORD", ax.dr_bal_swordsman, qSlots);
+    const balSheet = calcCombatantSheet(recLv, bStr, bAgi, wpnCrafted, "ONE_HAND_SWORD", ax.dr_bal_swordsman, qSlots, effFloor);
     const stdAtk = Math.round(balSheet.total_atk);
 
     let eco;
@@ -1488,6 +1520,7 @@
       striker_evasion_pct: Number((Math.min(ax.agi_evasion_cap, sAgi * ax.agi_evasion_per_pt) * 100).toFixed(1)),
       striker_crit_pct: Number((Math.min(ax.agi_crit_cap, ax.agi_crit_base + sAgi * ax.agi_crit_per_pt) * 100).toFixed(1)),
       std_master_total_atk: stdAtk, wpn_normal_max_slots: slotsNormal, la_unique_weapon_slots: slotsLaUnique,
+      expected_natural_plus: expPlusNormal, expected_la_ingot_plus: expPlusLaIngot,
       midboss_hp_6p: midbossHp6p, floor_boss_hp_raid: floorBossHpRaid, raid_boss_initial_poise: raidPoiseInit,
       mob_atk: mobAtk, boss_atk: bossAtk, boss_armor: bossArmor, boss_dmg_guardian_ult_blocked: bossGuardianUltBlocked,
       economy_sink_ratio: Number((totalHourlySink / Math.max(1, grossHourlyCol)).toFixed(3))
@@ -1532,7 +1565,13 @@
     for (const s1 of SWORD_SKILLS_DB) {
       for (const s2 of SWORD_SKILLS_DB) {
         const res = evaluateConnectPair(s1, s2);
-        if (res.ok) edges.push({ from: s1.ss_id, to: s2.ss_id, cut: res.cut, cd: res.cd, saved: Math.round(s1.base_delay_f * res.cut) });
+        if (res.ok) {
+          const rawSaved = Math.round(s1.base_delay_f * res.cut);
+          const effDelayF = Math.min(s1.base_delay_f, Math.max(ax.min_delay_floor_frames, s1.base_delay_f - rawSaved));
+          const actualSaved = s1.base_delay_f - effDelayF;
+          const clamped = (s1.base_delay_f - rawSaved) < ax.min_delay_floor_frames;
+          edges.push({ from: s1.ss_id, to: s2.ss_id, cut: res.cut, cd: res.cd, rawSaved, saved: actualSaved, effDelayF, clamped });
+        }
       }
     }
     return edges;
@@ -1573,19 +1612,32 @@
     const bh78 = battleHealingHps(78);
     checks.push({ id: 3, name: "跨级防御与战斗治疗基准", pass: dr4f >= 0.88 && bh78 * 10 >= 500 && bh78 > mobDps4f * 3.0, detail: `4F 免伤 ${(dr4f * 100).toFixed(1)}% · 回血 ${bh78} HP/s`, group: "stats" });
 
-    checks.push({ id: 4, name: "M-2 连携拓扑与体术门禁", pass: ax.martial_bridge_cd_sec >= 3.0 && ax.no_roll_cancel_threshold_f <= 80 && edges.length > 0, detail: `${edges.length} 条合法边 · 收招下限 ${framesToMs(ax.min_delay_floor_frames)} ms (${ax.min_delay_floor_frames}F)`, group: "combat" });
+    const grounded = new Set(["LOW", "LEFT", "RIGHT"]);
+    let edgeRuleOk = edges.length > 0 && ax.martial_bridge_cd_sec >= 3.0 && ax.no_roll_cancel_threshold_f <= 80;
+    for (const e of edges) {
+      const sFrom = SKILLS_MAP[e.from], sTo = SKILLS_MAP[e.to];
+      if (!sFrom || !sTo) { edgeRuleOk = false; break; }
+      if (sFrom.branch_track === "C_BURST" || sFrom.base_delay_f >= ax.no_roll_cancel_threshold_f) { edgeRuleOk = false; break; }
+      if (e.effDelayF > sFrom.base_delay_f || e.saved < 0) { edgeRuleOk = false; break; }
+      if ((sFrom.weapon_tree === "MARTIAL_ARTS") !== (sTo.weapon_tree === "MARTIAL_ARTS")) {
+        if (!grounded.has(sFrom.end_stance) || !grounded.has(sTo.start_stance) || e.cd < 3.0) { edgeRuleOk = false; break; }
+      }
+    }
+    checks.push({ id: 4, name: "M-2 连携拓扑与体术门禁", pass: edgeRuleOk, detail: `${edges.length} 条合法边 · 收招下限 ${framesToMs(ax.min_delay_floor_frames)} ms (${ax.min_delay_floor_frames}F)`, group: "combat" });
     checks.push({ id: 5, name: "M-3a 四人风筝溜怪环拦截", pass: ax.switch_retreat_lock_sec >= 3.0 && ax.personal_switch_cd_sec >= 6.0, detail: `退后重整锁 ${ax.switch_retreat_lock_sec.toFixed(1)}s · 冷却 ${ax.personal_switch_cd_sec.toFixed(1)}s`, group: "aggro" });
-    const effCloak = Math.max(ax.switch_base_cloak_sec, 5.0 + ax.switch_control_buffer_sec);
-    checks.push({ id: 6, name: "麻痹 5.0s 全周期屏蔽覆盖", pass: effCloak >= 5.0 && ax.switch_base_cloak_sec >= 2.0, detail: `实际屏蔽 ${effCloak.toFixed(1)}s (基础 ${ax.switch_base_cloak_sec.toFixed(1)}s)`, group: "aggro" });
+    const paraDur = activeAilmentsDb().PARALYSIS.dur;
+    const effCloak = Math.max(ax.switch_base_cloak_sec, paraDur + ax.switch_control_buffer_sec);
+    checks.push({ id: 6, name: `麻痹 ${paraDur.toFixed(1)}s 全周期屏蔽覆盖`, pass: effCloak >= paraDur && ax.switch_base_cloak_sec >= 2.0, detail: `实际屏蔽 ${effCloak.toFixed(1)}s (基础 ${ax.switch_base_cloak_sec.toFixed(1)}s)`, group: "aggro" });
 
     const p6 = calcBossMaxPoise(95, 6, 0).maxPoise, p48 = calcBossMaxPoise(95, 48, 0).maxPoise, pRatio = p48 / p6;
     checks.push({ id: 7, name: "M-3b 团本头目动态韧性缩放", pass: pRatio >= 5.5, detail: `48人/6人 = ${pRatio.toFixed(2)}x (自定红线 ≥ 5.50x)`, group: "aggro" });
     checks.push({ id: 8, name: "尺度不变喝药嘲讽衰减", pass: ax.potion_flash_half_life_sec >= 0.5 && ax.potion_flash_half_life_sec <= 2.0, detail: `半衰期 ${ax.potion_flash_half_life_sec.toFixed(2)}s (1F ≡ 100F)`, group: "aggro" });
     checks.push({ id: 9, name: "真伤致死与 10s 还魂窗", pass: ax.revive_shatter_window_sec >= 8.0 && ax.revive_shatter_window_sec <= 15.0, detail: `破碎窗 ${ax.revive_shatter_window_sec.toFixed(1)}s · 遗产继承 ${Math.round(ax.legacy_proficiency_retain_ratio * 100)}%`, group: "rules" });
 
-    const exp50 = calcForgeDistribution(50, 0).expected;
+    const exp50 = calcForgeDistribution(50, 0, 50).expected;
     const exp10 = calcForgeDistribution(ax.s16_enhance_level_cap, 0).expected;
-    checks.push({ id: 10, name: "M-4a 锻造 DP 期望收敛", pass: exp50 >= 36.0 && exp50 <= 41.0, detail: `50槽 +${exp50} (自定区间 36~41) · S16 10槽 +${exp10}`, group: "forge" });
+    const s16CapOk = !ax.use_s16_enhance_cap || zonesData.all.every(z => z.expected_natural_plus <= ax.s16_enhance_level_cap && z.expected_la_ingot_plus <= ax.s16_enhance_level_cap_special);
+    checks.push({ id: 10, name: "M-4a 锻造 DP 期望收敛", pass: exp50 >= 36.0 && exp50 <= 41.0 && s16CapOk, detail: `50槽对照 +${exp50} (36~41) · S16 10槽 +${exp10}`, group: "forge" });
 
     const hardPity = Math.floor((1.0 / solvePrdConstantC(0.05)) + 0.999);
     checks.push({ id: 11, name: "防碰瓷 LA 门禁与 PRD 保底", pass: ax.la_min_contrib_ratio >= 0.50 && hardPity >= 150 && hardPity <= 300, detail: `贡献门禁 ${Math.round(ax.la_min_contrib_ratio * 100)}% · 矿石保底 ${hardPity} 次`, group: "rules" });
@@ -1606,21 +1658,33 @@
   function runRaidSimulation(zone, seed, laMode, deathMode) {
     const rng = createRng(seed), dt = 1.0 / ax.fps, lv = zone.rec_clear_lv, isNoCrystal = zone.crystal_invalid_zone, bhHps = zone.battle_healing_hps;
     const party = {
-      "希兹克利夫(神圣剑盾卫)": { short: "希兹克利夫", role: "神圣剑盾卫", hp: zone.hp_guardian, max_hp: zone.hp_guardian, atk: Math.round(zone.std_master_total_atk * 0.94), armor: armorForDr(lv, 0.65), evasion: 0.04, crit: 0.12, role_aggro: 2.50, phys: "BLUNT", menu_locked: false, action_disabled: false, ailment_vuln_mult: 1.0, potion_cast_f: 0, hot_remaining_sec: 0, locked_delay_f: 0, next_action_f: 0, life_state: "ALIVE", hate: 420.0, flash: 0.0, cloak: 0.0, sw_cd: 0.0, retreat_lock: 0.0, para_timer: 0.0 },
-      "桐人(二刀流冠位)": { short: "桐人", role: "二刀流冠位", hp: zone.hp_striker, max_hp: zone.hp_striker, atk: Math.round(zone.std_master_total_atk * 1.18), armor: armorForDr(lv, 0.28), evasion: zone.striker_evasion_pct / 100, crit: zone.striker_crit_pct / 100, role_aggro: 1.35, phys: "SLASH", menu_locked: false, action_disabled: false, ailment_vuln_mult: 1.0, potion_cast_f: 0, hot_remaining_sec: 0, locked_delay_f: 0, next_action_f: 0, life_state: "ALIVE", hate: 60.0, flash: 0.0, cloak: 0.0, sw_cd: 0.0, retreat_lock: 0.0, para_timer: 0.0 },
-      "亚丝娜(电光细剑)": { short: "亚丝娜", role: "电光细剑", hp: zone.hp_striker, max_hp: zone.hp_striker, atk: Math.round(zone.std_master_total_atk * 1.12), armor: armorForDr(lv, 0.26), evasion: Math.min(0.26, zone.striker_evasion_pct / 100 + 0.03), crit: zone.striker_crit_pct / 100, role_aggro: 1.10, phys: "PIERCE", menu_locked: false, action_disabled: false, ailment_vuln_mult: 1.0, potion_cast_f: 0, hot_remaining_sec: 0, locked_delay_f: 0, next_action_f: 0, life_state: "ALIVE", hate: 60.0, flash: 0.0, cloak: 0.0, sw_cd: 0.0, retreat_lock: 0.0, para_timer: 0.0 },
-      "莉兹贝特(大师战锤)": { short: "莉兹贝特", role: "大师战锤", hp: Math.round(zone.hp_striker * 1.06), max_hp: Math.round(zone.hp_striker * 1.06), atk: Math.round(zone.std_master_total_atk * 1.10), armor: armorForDr(lv, 0.46), evasion: 0.10, crit: 0.15, role_aggro: 1.20, phys: "BLUNT", menu_locked: false, action_disabled: false, ailment_vuln_mult: 1.0, potion_cast_f: 0, hot_remaining_sec: 0, locked_delay_f: 0, next_action_f: 0, life_state: "ALIVE", hate: 60.0, flash: 0.0, cloak: 0.0, sw_cd: 0.0, retreat_lock: 0.0, para_timer: 0.0 }
+      "希兹克利夫(神圣剑盾卫)": { short: "希兹克利夫", role: "神圣剑盾卫", hp: zone.hp_guardian, max_hp: zone.hp_guardian, atk: Math.round(zone.std_master_total_atk * 0.94), armor: armorForDr(lv, 0.65), evasion: 0.04, crit: 0.12, role_aggro: 2.50, phys: "BLUNT", menu_locked: false, action_disabled: false, ailment_vuln_mult: 1.0, potion_cast_f: 0, hot_remaining_sec: 0, hot_budget: 0, hot_hps: 0, locked_delay_f: 0, next_action_f: 0, life_state: "ALIVE", shatter_timer_sec: 0, legacy_vault_ready: false, hate: 420.0, flash: 0.0, cloak: 0.0, sw_cd: 0.0, retreat_lock: 0.0, para_timer: 0.0 },
+      "桐人(二刀流冠位)": { short: "桐人", role: "二刀流冠位", hp: zone.hp_striker, max_hp: zone.hp_striker, atk: Math.round(zone.std_master_total_atk * 1.18), armor: armorForDr(lv, 0.28), evasion: zone.striker_evasion_pct / 100, crit: zone.striker_crit_pct / 100, role_aggro: 1.35, phys: "SLASH", menu_locked: false, action_disabled: false, ailment_vuln_mult: 1.0, potion_cast_f: 0, hot_remaining_sec: 0, hot_budget: 0, hot_hps: 0, locked_delay_f: 0, next_action_f: 0, life_state: "ALIVE", shatter_timer_sec: 0, legacy_vault_ready: false, hate: 60.0, flash: 0.0, cloak: 0.0, sw_cd: 0.0, retreat_lock: 0.0, para_timer: 0.0 },
+      "亚丝娜(电光细剑)": { short: "亚丝娜", role: "电光细剑", hp: zone.hp_striker, max_hp: zone.hp_striker, atk: Math.round(zone.std_master_total_atk * 1.12), armor: armorForDr(lv, 0.26), evasion: Math.min(0.26, zone.striker_evasion_pct / 100 + 0.03), crit: zone.striker_crit_pct / 100, role_aggro: 1.10, phys: "PIERCE", menu_locked: false, action_disabled: false, ailment_vuln_mult: 1.0, potion_cast_f: 0, hot_remaining_sec: 0, hot_budget: 0, hot_hps: 0, locked_delay_f: 0, next_action_f: 0, life_state: "ALIVE", shatter_timer_sec: 0, legacy_vault_ready: false, hate: 60.0, flash: 0.0, cloak: 0.0, sw_cd: 0.0, retreat_lock: 0.0, para_timer: 0.0 },
+      "莉兹贝特(大师战锤)": { short: "莉兹贝特", role: "大师战锤", hp: Math.round(zone.hp_striker * 1.06), max_hp: Math.round(zone.hp_striker * 1.06), atk: Math.round(zone.std_master_total_atk * 1.10), armor: armorForDr(lv, 0.46), evasion: 0.10, crit: 0.15, role_aggro: 1.20, phys: "BLUNT", menu_locked: false, action_disabled: false, ailment_vuln_mult: 1.0, potion_cast_f: 0, hot_remaining_sec: 0, hot_budget: 0, hot_hps: 0, locked_delay_f: 0, next_action_f: 0, life_state: "ALIVE", shatter_timer_sec: 0, legacy_vault_ready: false, hate: 60.0, flash: 0.0, cloak: 0.0, sw_cd: 0.0, retreat_lock: 0.0, para_timer: 0.0 }
     };
     const pids = Object.keys(party);
     const telemetry = Object.fromEntries(pids.map(p => [p, { dmg: 0, eff_mitigated: 0, stagger_and_switch: 0, enrage_phase_actions: 0 }]));
     const physMap = { SLASH: zone.dmg_mult_slash, PIERCE: zone.dmg_mult_pierce, BLUNT: zone.dmg_mult_blunt };
+    const potionHealCapBase = Math.round(zone.hp_striker * 0.45);
+    const paraDur = activeAilmentsDb().PARALYSIS.dur;
     let bossHp = scaleBossHpForParty(zone.midboss_hp_6p, 4), bossMaxHp = bossHp;
-    let poiseDmg = 0, poiseBreaks = 0, exposedTimer = 0, bossEnraged = false, comboLockHolder = null, comboLockFrames = 0, laAttacker = "桐人(二刀流冠位)";
+    let poiseDmg = 0, poiseBreaks = 0, exposedTimer = 0, bossEnraged = false, comboLockHolder = null, comboLockFrames = 0;
+    let laAttacker = null, outcome = "TIMEOUT", pendingCleanseFrame = null;
     const logs = [], snapshots = [];
+
+    const markDownedIfZero = (st, frame, tSec) => {
+      if (st.hp <= 0 && st.life_state === "ALIVE") {
+        st.hp = 0; st.potion_cast_f = 0; st.hot_remaining_sec = 0; st.hot_budget = 0;
+        st.life_state = "DOWNED_REVIVABLE"; st.shatter_timer_sec = ax.revive_shatter_window_sec;
+        st.death_rule_mode = deathMode;
+        logs.push({ frame, tSec, tone: "rose", text: `💀 ${st.short} HP 归零倒地！进入 ${ax.revive_shatter_window_sec.toFixed(0)}s 多边形破碎倒数` });
+      }
+    };
 
     const takeSnapshot = (frame, tSec) => snapshots.push({
       frame, tSec, bossHp, bossMaxHp, bossEnraged, poiseDmg, poiseMax: calcBossMaxPoise(lv, 4, poiseBreaks).maxPoise, exposed: exposedTimer > 0,
-      party: pids.map(pid => ({ pid, short: party[pid].short, role: party[pid].role, hp: Math.round(party[pid].hp), max_hp: party[pid].max_hp, hate: Math.round(party[pid].hate + party[pid].flash), cloak: party[pid].cloak, menu_locked: party[pid].menu_locked, potion_cast_f: party[pid].potion_cast_f, locked_delay_f: party[pid].locked_delay_f }))
+      party: pids.map(pid => ({ pid, short: party[pid].short, role: party[pid].role, hp: Math.round(party[pid].hp), max_hp: party[pid].max_hp, life_state: party[pid].life_state, shatter_timer_sec: party[pid].shatter_timer_sec, legacy_vault_ready: party[pid].legacy_vault_ready, hate: Math.round(party[pid].hate + party[pid].flash), cloak: party[pid].cloak, menu_locked: party[pid].menu_locked, potion_cast_f: party[pid].potion_cast_f, locked_delay_f: party[pid].locked_delay_f }))
     });
 
     const selectBossTarget = () => {
@@ -1655,23 +1719,54 @@
         logs.push({ frame, tSec, tone: "rose", text: `🔥 头目跌入最后 ${Math.round(ax.boss_enrage_hp_ratio * 100)}% 血线！拔刀进入【狂暴模式】(ATK ×${ax.boss_enrage_atk_mult.toFixed(2)})` });
       }
       for (const p of pids) {
-        const st = party[p]; if (st.life_state !== "ALIVE") continue;
+        const st = party[p];
+        if (st.life_state === "PERMADEATH") continue;
+        if (st.life_state === "DOWNED_REVIVABLE") {
+          st.shatter_timer_sec = Math.max(0, st.shatter_timer_sec - dt);
+          if (st.shatter_timer_sec <= 0) {
+            st.life_state = "PERMADEATH";
+            if (deathMode === "IRONMAN_LEGACY_ECHO") {
+              st.legacy_vault_ready = true;
+              logs.push({ frame, tSec, tone: "rose", text: `🪦 ${st.short} 10s 破碎期结束，名字刻入黑铁宫生命碑（遗物与 ${Math.round(ax.legacy_proficiency_retain_ratio * 100)}% 熟练度封存）` });
+            } else {
+              logs.push({ frame, tSec, tone: "rose", text: `🪦 ${st.short} 10s 破碎期结束，多边形彻底碎裂（绝对永久死亡）！` });
+            }
+          }
+          continue;
+        }
         st.locked_delay_f = Math.max(0, st.locked_delay_f - 1);
         if (bhHps > 0 && st.hp < st.max_hp) st.hp = Math.min(st.max_hp, st.hp + bhHps * dt);
         if (st.potion_cast_f > 0) {
           st.potion_cast_f--;
-          if (st.potion_cast_f === 0) { st.hot_remaining_sec = 5.0; if (frame <= 600) logs.push({ frame, tSec, tone: "emerald", text: `🧪 ${st.short} 完成 ${ax.potion_uncork_frames}F 精确拔塞饮用，开启 5 秒缓回` }); }
+          if (st.potion_cast_f === 0) {
+            const totalHeal = Math.min(Math.round(st.max_hp * 0.48), potionHealCapBase);
+            st.hot_remaining_sec = 5.0; st.hot_budget = totalHeal; st.hot_hps = totalHeal / 5.0;
+            if (frame <= 600) logs.push({ frame, tSec, tone: "emerald", text: `🧪 ${st.short} 完成 ${ax.potion_uncork_frames}F 精确拔塞饮用，开启 5 秒缓回（上限 ${totalHeal} HP）` });
+          }
         }
-        if (st.hot_remaining_sec > 0) { st.hp = Math.min(st.max_hp, st.hp + st.max_hp * 0.095 * dt); st.hot_remaining_sec = Math.max(0, st.hot_remaining_sec - dt); }
+        if (st.hot_remaining_sec > 0) {
+          const tickHeal = Math.min(st.hot_budget, st.hot_hps * dt);
+          st.hp = Math.min(st.max_hp, st.hp + tickHeal);
+          st.hot_budget = Math.max(0, st.hot_budget - tickHeal);
+          st.hot_remaining_sec = Math.max(0, st.hot_remaining_sec - dt);
+          if (st.hot_budget <= 0) st.hot_remaining_sec = 0;
+        }
         if (st.hp < st.max_hp * 0.48 && st.hot_remaining_sec <= 0 && st.potion_cast_f === 0 && !st.menu_locked && !st.action_disabled) {
           if (!isNoCrystal && st.hp < st.max_hp * 0.25) st.hp = st.max_hp;
           else { st.potion_cast_f = ax.potion_uncork_frames; const spike = st.max_hp * ax.potion_fixed_aggro_ratio; st.hate += spike * 0.5; st.flash += spike * 0.5; }
         }
       }
-      if (frame === 504 + ax.antidote_throw_frames && party["亚丝娜(电光细剑)"].menu_locked) {
-        const asuna = party["亚丝娜(电光细剑)"]; asuna.para_timer = 0; asuna.menu_locked = false; asuna.action_disabled = false; asuna.ailment_vuln_mult = 1.0;
-        telemetry["莉兹贝特(大师战锤)"].stagger_and_switch += 65.0;
-        logs.push({ frame, tSec, tone: "cyan", text: `🤝 莉兹贝特物理投掷解麻痹药瓶命中（耗时 ${ax.antidote_throw_frames}F）！解除亚丝娜【神经麻痹】` });
+      if (frame === 504 && party["亚丝娜(电光细剑)"].menu_locked && party["亚丝娜(电光细剑)"].life_state === "ALIVE") {
+        pendingCleanseFrame = frame + ax.antidote_throw_frames;
+      }
+      if (pendingCleanseFrame !== null && frame === pendingCleanseFrame) {
+        pendingCleanseFrame = null;
+        const asuna = party["亚丝娜(电光细剑)"], liz = party["莉兹贝特(大师战锤)"];
+        if (asuna.life_state === "ALIVE" && asuna.menu_locked && liz.life_state === "ALIVE" && !liz.action_disabled) {
+          asuna.para_timer = 0; asuna.menu_locked = false; asuna.action_disabled = false; asuna.ailment_vuln_mult = 1.0;
+          telemetry["莉兹贝特(大师战锤)"].stagger_and_switch += 65.0;
+          logs.push({ frame, tSec, tone: "cyan", text: `🤝 莉兹贝特物理投掷解麻痹药瓶命中（耗时 ${ax.antidote_throw_frames}F）！解除亚丝娜【神经麻痹】` });
+        }
       }
       if (exposedTimer > 0) exposedTimer = Math.max(0, exposedTimer - dt); else poiseDmg = Math.max(0, poiseDmg - ax.poise_decay_per_sec * dt);
       const bossExposed = exposedTimer > 0;
@@ -1685,7 +1780,7 @@
           st.locked_delay_f = ss.base_delay_f; st.next_action_f = frame + ss.startup_f + ss.active_f + Math.round(ss.base_delay_f * 0.80);
           comboLockHolder = p; comboLockFrames = Math.round(ax.la_combo_lock_window_sec * ax.fps);
           st.hate += dmg * ss.aggro_mult * st.role_aggro; staggerAdd = ss.stagger_val;
-          if (!logs.some(l => l.text.includes("星爆气流斩"))) logs.push({ frame, tSec, tone: "gold", text: `⚡ 桐人强开 16 连击【星爆气流斩】(锁死 ${ss.base_delay_f}F 硬直，激活 48F 尾刀保护窗)` });
+          if (!logs.some(l => l.text.includes("星爆气流斩"))) logs.push({ frame, tSec, tone: "gold", text: `⚡ 桐人强开 16 连击【星爆气流斩】(锁死 ${ss.base_delay_f}F 硬直，激活 ${comboLockFrames}F 尾刀保护窗)` });
         } else {
           dmg = st.atk * (1.0 - drB) * pMult * expMult * (1.18 + rng() * 0.30) * critM;
           st.hate += dmg * ((p.includes("盾卫") && frame % 240 === 0) ? 2.6 : 1.05) * st.role_aggro;
@@ -1708,28 +1803,31 @@
           break;
         }
       }
-      if (bossHp <= 0) { takeSnapshot(frame, tSec); break; }
+      if (bossHp <= 0) { outcome = "VICTORY"; takeSnapshot(frame, tSec); break; }
       if (exposedTimer <= 0 && frame % 90 === 0) {
-        const [targetId] = selectBossTarget(); if (!targetId) break;
-        if (frame === 360) {
+        const [targetId] = selectBossTarget(); if (!targetId) { outcome = "PARTY_WIPED"; takeSnapshot(frame, tSec); break; }
+        if (frame === 360 && party["桐人(二刀流冠位)"].life_state === "ALIVE") {
           const k = party["桐人(二刀流冠位)"]; k.potion_cast_f = Math.max(1, ax.potion_uncork_frames - 15);
           const actualHit = zone.boss_atk * ax.potion_drinking_vuln_mult * (1.0 - mitigation(k.armor, lv, lv));
           k.hp = Math.max(120, k.hp - actualHit); k.potion_cast_f = 0;
           logs.push({ frame, tSec, tone: "rose", text: `💥 拔塞打断！桐人无 Switch 掩护强喝药水被劈碎药瓶（-${Math.round(actualHit)} HP）` });
-        } else if (frame === 450) {
+        } else if (frame === 450 && party["亚丝娜(电光细剑)"].life_state === "ALIVE") {
           const asuna = party["亚丝娜(电光细剑)"];
           asuna.hp = Math.max(Math.round(asuna.max_hp * 0.14), asuna.hp - zone.boss_atk * (1.0 - mitigation(asuna.armor, lv, lv)) * 2.15);
-          asuna.para_timer = 5.0; asuna.menu_locked = true; asuna.action_disabled = true; asuna.ailment_vuln_mult = 1.20;
-          logs.push({ frame, tSec, tone: "rose", text: `🚨 绝境！麻痹毒针命中亚丝娜跌入红血 (${Math.round(asuna.hp)} HP) + 5.0s 麻痹锁菜单` });
+          asuna.para_timer = paraDur; asuna.menu_locked = true; asuna.action_disabled = true; asuna.ailment_vuln_mult = 1.20;
+          logs.push({ frame, tSec, tone: "rose", text: `🚨 绝境！麻痹毒针命中亚丝娜跌入红血 (${Math.round(asuna.hp)} HP) + ${paraDur.toFixed(1)}s 麻痹锁菜单` });
           const [nt, ns, nr] = selectBossTarget();
           logs.push({ frame, tSec, tone: "amber", text: `🎯 头目处决 AI 锁定 [${party[nt].short}] (仇恨 ${ns} | ${nr})` });
-          const tank = party["希兹克利夫(神圣剑盾卫)"], maxH = Math.max(...pids.map(p => party[p].hate));
-          tank.hate = Math.max(maxH * ax.switch_taunt_lead_bonus, asuna.hate * 1.15);
-          asuna.hate = Math.min(asuna.hate, maxH * 0.45);
-          const effCloak = Math.max(ax.switch_base_cloak_sec, asuna.para_timer + ax.switch_control_buffer_sec);
-          asuna.cloak = effCloak; asuna.flash = 0; tank.sw_cd = ax.personal_switch_cd_sec; asuna.retreat_lock = ax.switch_retreat_lock_sec;
-          telemetry["希兹克利夫(神圣剑盾卫)"].stagger_and_switch += 135.0;
-          logs.push({ frame, tSec, tone: "cyan", text: `🛡️ Switch 换手成功！希兹克利夫接管仇恨，亚丝娜获 ${effCloak.toFixed(1)}s 屏蔽罩 (附 ${ax.switch_retreat_lock_sec.toFixed(1)}s 重整锁)` });
+          const tank = party["希兹克利夫(神圣剑盾卫)"];
+          if (tank.life_state === "ALIVE" && !tank.action_disabled) {
+            const maxH = Math.max(...pids.map(p => party[p].hate));
+            tank.hate = Math.max(maxH * ax.switch_taunt_lead_bonus, asuna.hate * 1.15);
+            asuna.hate = Math.min(asuna.hate, maxH * 0.45);
+            const effCloak = Math.max(ax.switch_base_cloak_sec, asuna.para_timer + ax.switch_control_buffer_sec);
+            asuna.cloak = effCloak; asuna.flash = 0; tank.sw_cd = ax.personal_switch_cd_sec; asuna.retreat_lock = ax.switch_retreat_lock_sec;
+            telemetry["希兹克利夫(神圣剑盾卫)"].stagger_and_switch += 135.0;
+            logs.push({ frame, tSec, tone: "cyan", text: `🛡️ Switch 换手成功！希兹克利夫接管仇恨，亚丝娜获 ${effCloak.toFixed(1)}s 屏蔽罩 (附 ${ax.switch_retreat_lock_sec.toFixed(1)}s 重整锁)` });
+          }
         } else {
           const tst = party[targetId];
           if (rng() < tst.evasion && !tst.action_disabled && tst.potion_cast_f === 0) telemetry[targetId].stagger_and_switch += 15.0;
@@ -1738,10 +1836,21 @@
             const actual = unmit * (1.0 - mitigation(tst.armor, lv, lv, targetId.includes("盾卫") ? 0.82 : ax.dr_base_cap)) * (targetId.includes("盾卫") ? 0.52 : 1.0);
             tst.hp = Math.max(0, tst.hp - actual); tst.potion_cast_f = 0; telemetry[targetId].eff_mitigated += Math.max(0, unmit - actual);
             if (bossEnraged) telemetry[targetId].enrage_phase_actions += 1.0;
+            markDownedIfZero(tst, frame, tSec);
           }
         }
       }
       if (frame % 45 === 0) takeSnapshot(frame, tSec);
+    }
+
+    if (outcome !== "VICTORY" || !laAttacker) {
+      const endFrame = 180 * ax.fps, endSec = endFrame / ax.fps;
+      if (outcome !== "PARTY_WIPED") takeSnapshot(endFrame, endSec);
+      const note = outcome === "PARTY_WIPED"
+        ? "[全灭撤退] 小队全员倒地／阵亡，未击杀头目，不发放 LA 唯一神装与稀有掉落"
+        : `[超时未击杀] 180s 时限届满，头目仍剩 ${Math.round(bossHp).toLocaleString()} HP，不发放 LA 唯一神装与稀有掉落`;
+      logs.push({ frame: endFrame, tSec: endSec, tone: "rose", text: `⛔ ${note}` });
+      return { zone, outcome, bossKilled: false, bossHpRemaining: Math.round(bossHp), logs, snapshots, laWinner: null, mvp: null, laNote: note, laSlots: 0, members: [] };
     }
 
     const avgShare = 1.0 / pids.length;
@@ -1769,7 +1878,8 @@
       const sc = norm[p], prob = Math.min(1.0, (idx + 3) * cIngot);
       return { pid: p, short: party[p].short, role: party[p].role, rank: sc >= avgShare * 1.15 ? "S" : (sc >= avgShare * 0.85 ? "A" : "B"), contribPct: (sc * 100).toFixed(1), ingotProbPct: (prob * 100).toFixed(2), gotIngot: rng() <= prob };
     });
-    return { zone, logs, snapshots, laWinner: party[laWinner].short, mvp: party[mvp].short, laNote, laSlots: Math.min(50, zone.wpn_normal_max_slots + ax.la_bonus_upgrade_slots), members };
+    const laCap = ax.use_s16_enhance_cap ? ax.s16_enhance_level_cap_special : 50;
+    return { zone, outcome: "VICTORY", bossKilled: true, bossHpRemaining: 0, logs, snapshots, laWinner: party[laWinner].short, mvp: party[mvp].short, laNote, laSlots: Math.min(laCap, zone.wpn_normal_max_slots + ax.la_bonus_upgrade_slots), members };
   }
 
   // =========================================================================
@@ -1870,7 +1980,7 @@
     document.getElementById("kpiBh78").textContent = `${audit.bh78}/s`;
     setTag("kpiHpTag", Math.abs(audit.hp78 - 14500) <= 150, "吻合", "偏离");
 
-    const expMax = calcForgeDistribution(50, ax.max_ingot_slot_restores).expected;
+    const expMax = calcForgeDistribution(50, ax.max_ingot_slot_restores, 50).expected;
     if (ax.use_s16_enhance_cap) {
       document.getElementById("kpiForgeTitle").textContent = "S16 +10 强化期望";
       document.getElementById("kpiForgeNat").textContent = `+${audit.exp10}`;
@@ -1973,9 +2083,9 @@
       }
     }
 
-    const sh = calcCombatantSheet(lv, strPt, agiPt, wpnRef, appState.balWeapon, ax.dr_bal_swordsman);
-    const shStr = calcCombatantSheet(lv, strPt + 100, agiPt, wpnRef, appState.balWeapon, ax.dr_bal_swordsman);
-    const shAgi = calcCombatantSheet(lv, strPt, agiPt + 100, wpnRef, appState.balWeapon, ax.dr_bal_swordsman);
+    const sh = calcCombatantSheet(lv, strPt, agiPt, wpnRef, appState.balWeapon, ax.dr_bal_swordsman, 0, appState.balFloor);
+    const shStr = calcCombatantSheet(lv, strPt + 100, agiPt, wpnRef, appState.balWeapon, ax.dr_bal_swordsman, 0, appState.balFloor);
+    const shAgi = calcCombatantSheet(lv, strPt, agiPt + 100, wpnRef, appState.balWeapon, ax.dr_bal_swordsman, 0, appState.balFloor);
     const gStr = shStr.cpi / sh.cpi, gAgi = shAgi.cpi / sh.cpi, ratio = gStr / gAgi;
 
     const tiltDeg = Math.max(-16, Math.min(16, (gAgi - gStr) * 160));
@@ -2038,14 +2148,16 @@
     document.getElementById("skillBMeta").innerHTML = renderMeta(s2);
 
     const rawSavedF = verdict.ok ? Math.round(s1.base_delay_f * verdict.cut) : 0;
-    const effDelayF = verdict.ok ? Math.max(ax.min_delay_floor_frames, s1.base_delay_f - rawSavedF) : s1.base_delay_f;
+    const effDelayF = verdict.ok ? Math.min(s1.base_delay_f, Math.max(ax.min_delay_floor_frames, s1.base_delay_f - rawSavedF)) : s1.base_delay_f;
     const actualSavedF = verdict.ok ? Math.max(0, s1.base_delay_f - effDelayF) : 0;
     const clampedByFloor = verdict.ok && (s1.base_delay_f - rawSavedF) < ax.min_delay_floor_frames;
 
     const banner = document.getElementById("connectVerdictBanner");
     if (verdict.ok) {
       banner.className = "p-3.5 rounded-md border flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-emerald-50 border-emerald-300 text-emerald-900";
-      const clampNote = clampedByFloor ? `（已按 ${ax.profile} 下限钳制为 ${floorMs} ms / ${ax.min_delay_floor_frames}F）` : "";
+      const clampNote = clampedByFloor
+        ? (actualSavedF === 0 ? `（受 ${ax.profile} 下限 ${floorMs} ms / ${ax.min_delay_floor_frames}F 钳制，不额外增加硬直）` : `（已按 ${ax.profile} 下限钳制为 ${floorMs} ms / ${ax.min_delay_floor_frames}F）`)
+        : "";
       banner.innerHTML = `<div class="text-xs font-semibold">✅ ${verdict.reason}${clampNote}</div><div class="font-mono-num text-xs font-bold text-amber-700 shrink-0">有效硬直 ${framesToMs(effDelayF)} ms (${effDelayF}F) · 实省 ${framesToMs(actualSavedF)} ms</div>`;
     } else {
       banner.className = "p-3.5 rounded-md border flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-rose-50 border-rose-300 text-rose-900";
@@ -2084,8 +2196,7 @@
     } else {
       wrap.innerHTML = legal.map(e => {
         const t = SKILLS_MAP[e.to], active = e.to === s2.ss_id;
-        const targetEff = Math.max(ax.min_delay_floor_frames, s1.base_delay_f - e.saved);
-        return `<button type="button" data-pick-b="${e.to}" class="pick-b-btn px-2.5 py-1 rounded border text-[13px] font-semibold transition-all ${active ? 'bg-amber-100 border-amber-500 text-amber-900' : 'bg-white border-slate-300 text-slate-700 hover:border-amber-400'}">${t.name_cn} <span class="font-mono-num text-sky-700">→${framesToMs(targetEff)}ms</span></button>`;
+        return `<button type="button" data-pick-b="${e.to}" class="pick-b-btn px-2.5 py-1 rounded border text-[13px] font-semibold transition-all ${active ? 'bg-amber-100 border-amber-500 text-amber-900' : 'bg-white border-slate-300 text-slate-700 hover:border-amber-400'}">${t.name_cn} <span class="font-mono-num text-sky-700">→${framesToMs(e.effDelayF)}ms</span></button>`;
       }).join("");
       wrap.querySelectorAll(".pick-b-btn").forEach(b => b.addEventListener("click", () => { appState.skillB = b.dataset.pickB; document.getElementById("skillBSelect").value = appState.skillB; renderFramesStage(edges); }));
     }
@@ -2093,7 +2204,7 @@
 
   function renderForgeStage() {
     const slots = Math.max(4, Math.min(50, appState.forgeTotalSlots));
-    const nat = calcForgeDistribution(slots, 0), maxIng = calcForgeDistribution(slots, ax.max_ingot_slot_restores);
+    const nat = calcForgeDistribution(slots, 0, slots), maxIng = calcForgeDistribution(slots, ax.max_ingot_slot_restores, slots);
     const titleEl = document.getElementById("forgeStageTitle");
     const subEl = document.getElementById("forgeStageSubtitle");
     const simSubEl = document.getElementById("simForgeSubtitle");
@@ -2149,7 +2260,7 @@
     const nextStep = forgeSim.plus + 1, nextProb = forgeStepSuccessProb(nextStep), useCat = document.getElementById("simUseCatalyst").checked;
     let rawShatter = 0;
     if (nextStep > 15 && nextStep < ax.catalyst_safe_threshold_slot) rawShatter = (nextStep - 15) * 0.012;
-    else if (nextStep >= ax.catalyst_safe_threshold_slot) rawShatter = 0.18 + (nextStep - 29) * 0.022;
+    else if (nextStep >= ax.catalyst_safe_threshold_slot) rawShatter = 0.168 + (nextStep - 29) * 0.022;
     const effShatter = (useCat && nextStep >= ax.catalyst_safe_threshold_slot) ? 0 : rawShatter;
 
     document.getElementById("simPlusVal").textContent = `+${forgeSim.plus}`;
@@ -2187,7 +2298,7 @@
         forgeSim.slots[forgeSim.used] = "fail"; failCount++;
         let rawShatter = 0;
         if (target > 15 && target < ax.catalyst_safe_threshold_slot) rawShatter = (target - 15) * 0.012;
-        else if (target >= ax.catalyst_safe_threshold_slot) rawShatter = 0.18 + (target - 29) * 0.022;
+        else if (target >= ax.catalyst_safe_threshold_slot) rawShatter = 0.168 + (target - 29) * 0.022;
         if (!(useCat && target >= ax.catalyst_safe_threshold_slot) && Math.random() < rawShatter) {
           forgeSim.shattered = true; forgeSim.used++;
           forgeSim.log = `💥 惨烈！强化 +${target} 失败且无防碎触媒，武器彻底碎裂化作光屑！`;
@@ -2240,7 +2351,7 @@
         <div class="px-1"><div class="sao-bar-track h-3"><div class="sao-bar-fill ${colorCls}" style="width:${Math.min(100, (dur / maxS) * 100)}%"></div></div></div>
       </div>
     `;
-    const paraCloak = Math.max(ax.switch_base_cloak_sec, 5.0 + ax.switch_control_buffer_sec);
+    const paraCloak = Math.max(ax.switch_base_cloak_sec, activeAilmentsDb().PARALYSIS.dur + ax.switch_control_buffer_sec);
     document.getElementById("switchTimelineBars").innerHTML =
       barRow("突进救援者 · 个人 Switch 冷却", ax.personal_switch_cd_sec, "bg-amber-500", `${ax.personal_switch_cd_sec.toFixed(1)}s (${Math.round(ax.personal_switch_cd_sec * 60)}F)`) +
       barRow("被救退后方 · 麻痹全周期仇恨屏蔽罩", paraCloak, "bg-sky-500", `${paraCloak.toFixed(1)}s (含 ${ax.switch_control_buffer_sec.toFixed(1)}s 喝药缓冲)`) +
@@ -2289,6 +2400,8 @@
       const pct = Math.max(0, Math.min(100, (m.hp / m.max_hp) * 100));
       const hpColor = pct < 20 ? "bg-rose-500" : pct < 50 ? "bg-amber-400" : "bg-emerald-500";
       const tags = [];
+      if (m.life_state === "PERMADEATH") tags.push(`<span class="px-1.5 py-0.5 rounded bg-slate-900 text-rose-300 font-semibold">${m.legacy_vault_ready ? '碑铭封存' : '永久死亡'}</span>`);
+      else if (m.life_state === "DOWNED_REVIVABLE") tags.push(`<span class="px-1.5 py-0.5 rounded bg-rose-600 text-white font-semibold">倒地 ${m.shatter_timer_sec.toFixed(1)}s</span>`);
       if (m.menu_locked) tags.push(`<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 font-semibold">麻痹锁菜单</span>`);
       if (m.cloak > 0) tags.push(`<span class="px-1.5 py-0.5 rounded bg-sky-100 text-sky-700 font-semibold">屏蔽 ${m.cloak.toFixed(1)}s</span>`);
       if (m.potion_cast_f > 0) tags.push(`<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold">拔塞 ${m.potion_cast_f}F</span>`);
@@ -2318,19 +2431,30 @@
       </div>
     `).join("") || `<div class="text-slate-600">等待战斗事件...</div>`;
 
-    document.getElementById("raidLootSummary").innerHTML = `
-      <div class="p-2.5 rounded bg-amber-50 border border-amber-300 text-amber-950 leading-relaxed font-medium">${res.laNote}</div>
-      <div class="grid grid-cols-2 gap-2 font-mono-num text-[13px] mt-2">
-        <div class="p-2 rounded bg-white border border-slate-200"><span class="text-slate-600 block">LA 归属</span><b class="text-amber-700">${res.laWinner} (${res.laSlots}槽)</b></div>
-        <div class="p-2 rounded bg-white border border-slate-200"><span class="text-slate-600 block">全场战术 MVP</span><b class="text-sky-700">${res.mvp}</b></div>
-      </div>
-    `;
-    document.getElementById("raidMemberLootList").innerHTML = res.members.map(m => `
-      <div class="flex items-center justify-between py-1 border-b border-slate-200/80 last:border-0">
-        <span class="font-semibold text-slate-800">${m.short} <span class="px-1.5 py-0.5 rounded bg-slate-900 font-mono-num text-xs text-[#f3bc49] ml-1">${m.rank}</span></span>
-        <span class="font-mono-num text-slate-600">贡献 ${m.contribPct}% · ${m.gotIngot ? '<b class="text-sky-700">💎爆神圣矿石</b>' : `矿石率 ${m.ingotProbPct}%`}</span>
-      </div>
-    `).join("");
+    if (!res.bossKilled) {
+      document.getElementById("raidLootSummary").innerHTML = `
+        <div class="p-2.5 rounded bg-rose-50 border border-rose-300 text-rose-900 leading-relaxed font-medium">${res.laNote}</div>
+        <div class="grid grid-cols-2 gap-2 font-mono-num text-[13px] mt-2">
+          <div class="p-2 rounded bg-white border border-slate-200"><span class="text-slate-600 block">战斗结果</span><b class="text-rose-700">${res.outcome}</b></div>
+          <div class="p-2 rounded bg-white border border-slate-200"><span class="text-slate-600 block">头目剩余 HP</span><b class="text-slate-800">${res.bossHpRemaining.toLocaleString()}</b></div>
+        </div>
+      `;
+      document.getElementById("raidMemberLootList").innerHTML = `<div class="text-slate-600 text-xs">未确认击杀头目，不结算 LA 唯一神装与稀有掉落。</div>`;
+    } else {
+      document.getElementById("raidLootSummary").innerHTML = `
+        <div class="p-2.5 rounded bg-amber-50 border border-amber-300 text-amber-950 leading-relaxed font-medium">${res.laNote}</div>
+        <div class="grid grid-cols-2 gap-2 font-mono-num text-[13px] mt-2">
+          <div class="p-2 rounded bg-white border border-slate-200"><span class="text-slate-600 block">LA 归属</span><b class="text-amber-700">${res.laWinner} (${res.laSlots}槽)</b></div>
+          <div class="p-2 rounded bg-white border border-slate-200"><span class="text-slate-600 block">全场战术 MVP</span><b class="text-sky-700">${res.mvp}</b></div>
+        </div>
+      `;
+      document.getElementById("raidMemberLootList").innerHTML = res.members.map(m => `
+        <div class="flex items-center justify-between py-1 border-b border-slate-200/80 last:border-0">
+          <span class="font-semibold text-slate-800">${m.short} <span class="px-1.5 py-0.5 rounded bg-slate-900 font-mono-num text-xs text-[#f3bc49] ml-1">${m.rank}</span></span>
+          <span class="font-mono-num text-slate-600">贡献 ${m.contribPct}% · ${m.gotIngot ? '<b class="text-sky-700">💎爆神圣矿石</b>' : `矿石率 ${m.ingotProbPct}%`}</span>
+        </div>
+      `).join("");
+    }
   }
 
   function runAndDisplayRaid(animate = false) {

@@ -59,8 +59,8 @@ affects:
 | HP 曲線 | `round(342 + (L−1)×128.356 + (L−1)^1.52×5.8)`（Lv.1=342, Lv.78=14,500） | `round(260 + 24L + 2.02L²)`（Lv.78=14,422；重衛 `×1.12`） |
 | EXP 曲線 | `round(120 × L^1.85)` | `round(EXP_mob × (65 + 1.35L))` |
 | 收招硬直下限 | `400 ms`（`24F` @ 60Hz，對齊 S16 `post_motion_floor_ms`） | `8F`（`133 ms`） |
-| 強化槽上限 | 對接 S16 一般 `+10`／特殊 `+15`（通用 DP 支援任意槽數） | 50 格不可逆錘煉槽（致敬《Material Edition 01》） |
-| 異常狀態 | ID 映射回 `paralysis` / `fear_stun` / `poison` / `bleed` | 4 類高致死數值（麻痺 5s、猛毒 −3.5%/s 等） |
+| 強化槽上限 | 對接 S16 一般 `+10`／特殊 `+15`（`calc_expected_forge_plus` 在 `s16_default` 強制封頂；LA 神裝上限 `12`，`10` 槽期望 `+9.40`） | 50 格不可逆錘煉槽（致敬《Material Edition 01》；50 槽期望 `+37.81`） |
+| 異常狀態 | `s16_default` 直接讀取 `stats-rules.json` 的持續時間與每跳扣血（`paralysis` 10s、`fear_stun` 1.2s、`poison` 30s / 0.5%/s、`bleed` 20s / 0.4%/s） | 4 類高致死數值（麻痺 5s、眩暈 3.5s、猛毒 8s / −3.5%/s、出血 6s / −2.8%/s） |
 
 ### 2.3 核心數學方法與公式
 
@@ -72,7 +72,7 @@ affects:
    - `ATK_bare = 10 + 1.55 × STR + 0.042 × L²`
    - `ATK_eff = ATK_bare + Wpn_crafted × (0.85 + γ_STR × STR / (80 + 1.45L))`
    - `CPI = ATK_eff × (1 + Crit × 0.55) / (0.5 + 0.5(1 − DelayCut)) / ((1 − DR_eff)(1 − Evasion))`
-3. **劍技連攜有向圖（對齊 `#494` 時間單位標準）**：權威時間單位統一為 **`ms`（毫秒）**（輸出 `startup_ms`、`active_ms`、`base_delay_ms`、`just_frame_window_ms`、`effective_delay_ms`）；`*_f` 僅為內部 60Hz（`16.667 ms`）確定性模擬步長的衍生換算值。8F（`133 ms`）藍光窗；同武架勢匹配截斷 `40%`、二刀／下盤體術橋接 `65%`（體術限 `LOW/LEFT/RIGHT`）；`C_BURST` 或 `base_delay_f ≥ 70` 禁翻滾與連攜取消；`s16_default` 輸出受 `24F`（`400 ms`）鉗制的 `effective_delay_ms`。`recast_cd_sec`、體術橋接 `6.0s` CD 與 Switch `10.0s` CD 屬可選系統節流開關，不覆寫 `#494` 劍技「全塔預設無冷卻」決議。
+3. **劍技連攜有向圖（對齊 `#494` 時間單位標準）**：權威時間單位統一為 **`ms`（毫秒）**（輸出 `startup_ms`、`active_ms`、`base_delay_ms`、`just_frame_window_ms`、`effective_delay_ms`、`actual_ms_saved`、`clamped_by_floor`）；`*_f` 僅為內部 60Hz（`16.667 ms`）確定性模擬步長的衍生換算值。8F（`133 ms`）藍光窗；同武架勢匹配截斷 `40%`、二刀／下盤體術橋接 `65%`（體術限 `LOW/LEFT/RIGHT`）；`C_BURST` 或 `base_delay_f ≥ 70` 禁翻滾與連攜取消；`s16_default` 輸出受 `24F`（`400 ms`）鉗制且不慢於原招的 `effective_delay_ms`（`min(base_delay_f, max(floor, base_delay_f - raw_saved_f))`）。`recast_cd_sec`、體術橋接 `6.0s` CD 與 Switch `10.0s` CD 屬可選系統節流開關，不覆寫 `#494` 劍技「全塔預設無冷卻」決議。
 4. **動態仇恨、防風箏 Switch 與團本 Poise**：
    - 喝藥固定脈衝 `0.38 × HP_max`（半常規 + 半瞬時半衰期 `1.0s`）；`45F` 拔塞打斷、`18F` 投擲解藥；
    - Switch 屏蔽 `max(2.8s, 剩餘強控 + 0.8s)` + 個人 CD `10.0s` + 退後重整鎖 `4.0s`；

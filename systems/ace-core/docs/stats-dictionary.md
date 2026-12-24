@@ -30,10 +30,10 @@ human_curator: "@waterdolphinkiller"
 | 檔名 | 行數 | 內容 |
 | :--- | :---: | :--- |
 | `ace_core_sword_skills_35.csv` | 35 | 七大流派權威毫秒欄位 `startup_ms` / `active_ms` / `base_delay_ms`（對齊 `#494`）與 60Hz 換算 `*_f`、架勢、段數、倍率、破韌、耐久、破甲、仇恨與異常負荷（`recast_cd_sec` 為可選節流欄位） |
-| `ace_core_skill_connect_edges.csv` | 動態 | 合法連攜有向邊表：同武架勢 `40%`、二刀／下盤體術橋接 `65%`（體術限 `LOW/LEFT/RIGHT`；`bridge_internal_cd_sec` 為可選節流開關）、`C_BURST`／`≥70F` 禁取消；同時輸出權威 `just_frame_window_ms`／`effective_delay_ms`（`s16_default` 鉗制於 `400 ms`／`24F`）與 `*_f` 換算 |
+| `ace_core_skill_connect_edges.csv` | 動態 | 合法連攜有向邊表：同武架勢 `40%`、二刀／下盤體術橋接 `65%`（體術限 `LOW/LEFT/RIGHT`；`bridge_internal_cd_sec` 為可選節流開關）、`C_BURST`／`≥70F` 禁取消；輸出權威 `just_frame_window_ms`／`effective_delay_ms`／`actual_ms_saved`／`clamped_by_floor`（`s16_default` 鉗制於 `400 ms`／`24F` 且保證不慢於原招）與 `raw_frames_saved`／`actual_frames_saved` |
 | `ace_core_unique_skills_10.csv` | 10 | 原初冠位 `Cap=1`（`canon`：二刀流／神聖劍；其餘 8 項標 `project_expansion`）＋ 個人高難試煉【劍技殘響 88%】 |
-| `ace_core_forge_curve_50.csv` | 50 | `1–50` 階成功率（`99%` → 保底 `42%`）、無觸媒裸砸碎劍率、`≥30` 階觸媒 `2.2×`、神聖礦石修槽標記 |
-| `ace_core_ailment_matrix_4.csv` | 4 | 麻痺（`s16_status_id: paralysis`）、眩暈（`fear_stun`）、猛毒（`poison`）、出血（`bleed`）抗性與衰減 |
+| `ace_core_forge_curve_50.csv` | 50 | `1–50` 階成功率（`99%` → 第 50 階 `42.65%`、第 51 階起觸底保底 `42%`）、無觸媒裸砸碎劍率（`29→30` 階連續過渡 `0.168 → 0.190`）、`≥30` 階觸媒 `2.2×`、神聖礦石修槽標記 |
+| `ace_core_ailment_matrix_4.csv` | 4 | 麻痺（`s16_status_id: paralysis`）、眩暈（`fear_stun`）、猛毒（`poison`）、出血（`bleed`）；`s16_default` 持續時間與每跳扣血直接同步 `stats-rules.json`，`ace_v7_3_alt` 保留原稿高致死設定 |
 | `ace_core_loot_prd_tiers.csv` | 5 | 32 輪二分反演馬爾可夫 PRD 常數 $C$ 與硬保底上限（例：12% `C=0.020983` / 48 次；5% `C=0.003802` / 264 次） |
 | `ace_core_pvp_cursor_rules.csv` | 4 | 綠／封弊灰（`project_expansion`）／橙／紅名游標規則 |
 | `ace_core_legacy_and_echo_rules.csv` | 3 | 原初冠位 7 天失活流轉、劍技殘響 88%、黑鐵宮生命碑遺物繼承（均標 `project_expansion`） |

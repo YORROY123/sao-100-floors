@@ -70,6 +70,7 @@ class AceCoreAxiomsV73:
     s16_base_agi: int = 10
     s16_str_per_level: float = 1.5
     s16_agi_per_level: float = 1.5
+    s16_str_req_per_kg_per_act: int = 6
 
     # 1. 角色生命、雙維成長與跨級動態護甲公理
     #    s16_default 使用 s16_hp_max(L)（Lv.1=342, Lv.78=14,500）
@@ -214,6 +215,7 @@ def build_axioms_for_profile(
         s16_base_agi=int(attrs["base_agi"]),
         s16_str_per_level=float(attrs["str_per_level"]),
         s16_agi_per_level=float(attrs["agi_per_level"]),
+        s16_str_req_per_kg_per_act=int(atk_spd["str_req_per_kg_per_act"]),
         use_s16_hp_formula=True,
         use_s16_exp_formula=True,
         use_s16_enhance_cap=True,
@@ -232,6 +234,17 @@ WEAPON_TREE_SCALING: Dict[str, Tuple[str, float, float]] = {
     "MARTIAL_ARTS": ("體術格鬥", 0.28, 0.35),
     "WARHAMMER": ("單手戰錘", 0.36, 0.56),
     "TWO_HAND_AXE": ("雙手巨斧", 0.40, 0.62),
+}
+
+# s16_default 代表性武器重量 (kg)，用於對齊 S16 attack_speed.str_req_per_kg_per_act 門檻
+WEAPON_TREE_WEIGHT_KG: Dict[str, float] = {
+    "RAPIER": 0.9,
+    "ONE_HAND_SWORD": 1.45,
+    "DUAL_BLADES": 2.5,
+    "POLEARM": 2.6,
+    "MARTIAL_ARTS": 0.0,
+    "WARHAMMER": 2.6,
+    "TWO_HAND_AXE": 2.9,
 }
 
 # 六大怪物生態：(生態ID, 斬擊乘區, 突刺乘區, 打擊乘區, 常態衝擊重量, 狂暴衝擊重量, 主導異常)
@@ -399,6 +412,41 @@ UNIQUE_SKILLS_DB: Dict[str, UniqueSkillSpecV73] = {
         UniqueSkillSpecV73("US_10_MARTIAL_GOD", "鬥神體術", "project_expansion", 70, 1, 1, "UNARMED_MEDITATION_1000_SOLO_TRIAL", 10, "BLUNT", 0.00, 0.00, 3.15, 0.40, 0.36, 0.75, 0.28, 11.8, 3.7, 0.00, 1.20),
     ]
 }
+
+
+def build_ailments_for_profile(
+    profile: str,
+    s16_rules_path: Optional[Path] = None,
+) -> Dict[str, AilmentSpecV73]:
+    """Return active ailment specs: S16 durations/tick rates for s16_default, v7.3 alt specs otherwise."""
+    if profile != "s16_default":
+        return dict(AILMENTS_DB)
+    rules = load_s16_rules(s16_rules_path)
+    s16_map = {eff["id"]: eff for eff in rules.get("status_effects", [])}
+    out: Dict[str, AilmentSpecV73] = {}
+    for aid, spec in AILMENTS_DB.items():
+        s16_eff = s16_map.get(spec.s16_status_id)
+        if not s16_eff:
+            out[aid] = spec
+            continue
+        dur = float(s16_eff["duration_s"]) if s16_eff.get("duration_s") is not None else spec.active_duration_sec
+        drain = abs(float(s16_eff.get("hp_per_tick_ratio", 0.0)))
+        out[aid] = AilmentSpecV73(
+            ailment_id=spec.ailment_id,
+            s16_status_id=spec.s16_status_id,
+            name_cn=spec.name_cn,
+            base_threshold=spec.base_threshold,
+            lv_growth=spec.lv_growth,
+            str_resist_weight=spec.str_resist_weight,
+            agi_resist_weight=spec.agi_resist_weight,
+            decay_per_sec=spec.decay_per_sec,
+            active_duration_sec=dur,
+            menu_locked=spec.menu_locked,
+            action_disabled=spec.action_disabled,
+            true_hp_drain_pct_per_sec=drain,
+            incoming_dmg_vuln_mult=spec.incoming_dmg_vuln_mult,
+        )
+    return out
 
 
 # =====================================================================
@@ -571,11 +619,12 @@ class BossPoiseGaugeEngineV73:
 class StatusAndMortalitySystemV73:
     """四維異常積蓄、真實致死毒傷、10 秒多邊形破碎復活窗與黑鐵宮遺志碑繼承控制器。"""
 
-    def __init__(self, ax: AceCoreAxiomsV73):
+    def __init__(self, ax: AceCoreAxiomsV73, ailments: Optional[Dict[str, AilmentSpecV73]] = None):
         self.ax = ax
+        self.ailments = ailments if ailments is not None else build_ailments_for_profile(ax.profile)
 
     def calc_max_threshold(self, ailment_id: str, level: int, str_pt: int, agi_pt: int, proc_count: int = 0) -> int:
-        spec = AILMENTS_DB[ailment_id]
+        spec = self.ailments[ailment_id]
         raw = (
             spec.base_threshold
             + spec.lv_growth * level
@@ -590,6 +639,7 @@ class StatusAndMortalitySystemV73:
             unit_state["hp"] = 0.0
             unit_state["potion_cast_f"] = 0
             unit_state["hot_remaining_sec"] = 0.0
+            unit_state["hot_budget"] = 0.0
             unit_state["life_state"] = "DOWNED_REVIVABLE"
             unit_state["shatter_timer_sec"] = self.ax.revive_shatter_window_sec
             unit_state["death_rule_mode"] = death_rule_mode
@@ -625,12 +675,12 @@ class StatusAndMortalitySystemV73:
             return False, "目標未處於該異常發作狀態"
         timers[cure_type] = 0.0
         target_state["menu_locked"] = any(
-            timers.get(k, 0.0) > 0.0 and AILMENTS_DB[k].menu_locked for k in AILMENTS_DB
+            timers.get(k, 0.0) > 0.0 and self.ailments[k].menu_locked for k in self.ailments
         )
         target_state["action_disabled"] = any(
-            timers.get(k, 0.0) > 0.0 and AILMENTS_DB[k].action_disabled for k in AILMENTS_DB
+            timers.get(k, 0.0) > 0.0 and self.ailments[k].action_disabled for k in self.ailments
         )
-        return True, f"物理投擲解藥命中（耗時 {self.ax.antidote_throw_frames}F）！立即解除 [{AILMENTS_DB[cure_type].name_cn}]"
+        return True, f"物理投擲解藥命中（耗時 {self.ax.antidote_throw_frames}F）！立即解除 [{self.ailments[cure_type].name_cn}]"
 
     def apply_buildup_and_tick(
         self,
@@ -653,18 +703,18 @@ class StatusAndMortalitySystemV73:
                 return "10 秒破碎期結束，角色多邊形徹底碎裂（絕對永久死亡）！"
             return None
 
-        gauges = unit_state.setdefault("ailment_gauges", {k: 0.0 for k in AILMENTS_DB})
-        timers = unit_state.setdefault("ailment_timers", {k: 0.0 for k in AILMENTS_DB})
-        procs = unit_state.setdefault("ailment_procs", {k: 0 for k in AILMENTS_DB})
+        gauges = unit_state.setdefault("ailment_gauges", {k: 0.0 for k in self.ailments})
+        timers = unit_state.setdefault("ailment_timers", {k: 0.0 for k in self.ailments})
+        procs = unit_state.setdefault("ailment_procs", {k: 0 for k in self.ailments})
 
         triggered_msg = None
-        if ailment_id and ailment_id in AILMENTS_DB and timers[ailment_id] <= 0.0 and added_buildup > 0.0:
+        if ailment_id and ailment_id in self.ailments and timers[ailment_id] <= 0.0 and added_buildup > 0.0:
             gauges[ailment_id] += added_buildup
             th = self.calc_max_threshold(
                 ailment_id, unit_state["level"], unit_state["str"], unit_state["agi"], procs[ailment_id]
             )
             if gauges[ailment_id] >= th:
-                spec = AILMENTS_DB[ailment_id]
+                spec = self.ailments[ailment_id]
                 gauges[ailment_id] = 0.0
                 timers[ailment_id] = spec.active_duration_sec
                 procs[ailment_id] += 1
@@ -679,7 +729,7 @@ class StatusAndMortalitySystemV73:
         action_disable_flag = False
         vuln_mult = 1.0
 
-        for aid, spec in AILMENTS_DB.items():
+        for aid, spec in self.ailments.items():
             if timers[aid] > 0.0:
                 timers[aid] = max(0.0, timers[aid] - dt_sec)
                 if spec.true_hp_drain_pct_per_sec > 0.0 and dt_sec > 0.0:
@@ -846,8 +896,12 @@ class LootAndLastAttackEngineV73:
                 "next_ingot_pity": prd_ingot_counters[pid],
             }
 
-        la_slots = min(50, base_normal_slots + self.ax.la_bonus_upgrade_slots)
+        la_cap = self.ax.s16_enhance_level_cap_special if self.ax.use_s16_enhance_cap else 50
+        la_slots = min(la_cap, base_normal_slots + self.ax.la_bonus_upgrade_slots)
         return {
+            "outcome": "VICTORY",
+            "boss_killed": True,
+            "boss_hp_remaining": 0,
             "la_mode": la_mode,
             "la_winner": la_winner,
             "beater_stigma_applied": beater_stigma_applied,
@@ -864,9 +918,9 @@ class LootAndLastAttackEngineV73:
 class AceCorePipelineV73:
     def __init__(self, ax: Optional[AceCoreAxiomsV73] = None):
         self.ax = ax if ax is not None else build_axioms_for_profile("s16_default")
-        self.status_sys = StatusAndMortalitySystemV73(self.ax)
+        self.status_sys = StatusAndMortalitySystemV73(self.ax, build_ailments_for_profile(self.ax.profile))
         self.loot_sys = LootAndLastAttackEngineV73(self.ax)
-        self._forge_dp_cache: Dict[Tuple[int, int], float] = {}
+        self._forge_dp_cache: Dict[Tuple[int, int, int], float] = {}
 
     def player_hp_for_build(self, lv: int, is_guardian: bool = False) -> int:
         if self.ax.use_s16_hp_formula:
@@ -943,6 +997,26 @@ class AceCorePipelineV73:
             cap = min(self.ax.dr_overlevel_max_cap, cap + lv_adv * self.ax.dr_overlevel_slope_per_lv)
         return min(cap, armor / (armor + self.armor_k(attacker_lv)))
 
+    def heavy_weapon_min_str_req(
+        self,
+        lv: int,
+        weapon_tree: str = "WARHAMMER",
+        floor_idx: Optional[int] = None,
+        weapon_weight_kg: Optional[float] = None,
+    ) -> int:
+        _, _, req_share = WEAPON_TREE_SCALING.get(weapon_tree, ("單手直劍", 0.22, 0.35))
+        if req_share < 0.50:
+            return 0
+        if self.ax.free_stat_points_enabled:
+            return round(self.total_stat_points(lv) * req_share)
+        # s16_default：對齊 S16 attack_speed.str_req_per_kg_per_act（按幕次與武器重量計算）
+        w_kg = WEAPON_TREE_WEIGHT_KG.get(weapon_tree, 2.6) if weapon_weight_kg is None else weapon_weight_kg
+        if floor_idx is not None:
+            act = min(10, max(1, math.ceil(max(1, floor_idx) / 10.0)))
+        else:
+            act = min(10, max(1, math.ceil(max(1, lv - 7) / 12.0)))
+        return round(self.ax.s16_str_req_per_kg_per_act * act * w_kg)
+
     def calc_combatant_sheet(
         self,
         lv: int,
@@ -952,11 +1026,12 @@ class AceCorePipelineV73:
         weapon_tree: str = "ONE_HAND_SWORD",
         base_armor_dr: float = 0.42,
         q_slots: int = 0,
+        floor_idx: Optional[int] = None,
+        weapon_weight_kg: Optional[float] = None,
     ) -> Dict[str, float]:
         a = self.ax
-        _, str_gamma, req_share = WEAPON_TREE_SCALING.get(weapon_tree, ("單手直劍", 0.22, 0.35))
-        tot_pts = self.total_stat_points(lv)
-        min_str_req = round(tot_pts * req_share) if req_share >= 0.50 else 0
+        _, str_gamma, _ = WEAPON_TREE_SCALING.get(weapon_tree, ("單手直劍", 0.22, 0.35))
+        min_str_req = self.heavy_weapon_min_str_req(lv, weapon_tree, floor_idx=floor_idx, weapon_weight_kg=weapon_weight_kg)
         under_str_penalty = min_str_req > 0 and str_pt < min_str_req
 
         b_atk = self.bare_atk(lv, str_pt)
@@ -991,12 +1066,25 @@ class AceCorePipelineV73:
     def forge_step_success_prob(self, target_plus: int) -> float:
         return round(max(self.ax.forge_min_prob, 0.99 - self.ax.forge_decay_rate * (target_plus - 1)), 4)
 
-    def calc_expected_forge_plus(self, total_attempt_slots: int, extra_ingot_restores: int = 0) -> float:
-        key = (total_attempt_slots, extra_ingot_restores)
+    def calc_expected_forge_plus(
+        self,
+        total_attempt_slots: int,
+        extra_ingot_restores: int = 0,
+        max_plus_cap: Optional[int] = None,
+        is_special: bool = False,
+    ) -> float:
+        if max_plus_cap is None:
+            if self.ax.use_s16_enhance_cap:
+                cap_limit = self.ax.s16_enhance_level_cap_special if is_special else self.ax.s16_enhance_level_cap
+            else:
+                cap_limit = 50
+        else:
+            cap_limit = max_plus_cap
+        max_cap = max(1, min(total_attempt_slots, cap_limit))
+        key = (total_attempt_slots, extra_ingot_restores, max_cap)
         if key in self._forge_dp_cache:
             return self._forge_dp_cache[key]
 
-        max_cap = max(1, total_attempt_slots)
         total_rolls = total_attempt_slots + min(self.ax.max_ingot_slot_restores, extra_ingot_restores)
         dp = [0.0] * (max_cap + 1)
         dp[0] = 1.0
@@ -1041,21 +1129,24 @@ class AceCorePipelineV73:
         b_str, b_agi = self.default_stats_for_role(rec_lv, "balanced")
         s_str, s_agi = self.default_stats_for_role(rec_lv, "striker")
         g_str, g_agi = self.default_stats_for_role(rec_lv, "guardian")
-        tot_pts = self.total_stat_points(rec_lv)
-        heavy_min_str_req = round(tot_pts * WEAPON_TREE_SCALING["WARHAMMER"][2])
+        heavy_min_str_req = self.heavy_weapon_min_str_req(rec_lv, "WARHAMMER", floor_idx=eff_floor)
 
-        slots_normal = min(a.max_normal_weapon_slots, round(6 + 0.425 * (eff_floor - 1)))
-        slots_la_unique = min(50, slots_normal + a.la_bonus_upgrade_slots)
+        normal_cap = a.s16_enhance_level_cap if a.use_s16_enhance_cap else a.max_normal_weapon_slots
+        special_cap = a.s16_enhance_level_cap_special if a.use_s16_enhance_cap else 50
+        slots_normal = min(normal_cap, round(6 + 0.425 * (eff_floor - 1)))
+        slots_la_unique = min(special_cap, slots_normal + a.la_bonus_upgrade_slots)
 
-        exp_plus_normal = self.calc_expected_forge_plus(slots_normal, extra_ingot_restores=0)
-        exp_plus_la_ingot = self.calc_expected_forge_plus(slots_la_unique, extra_ingot_restores=3)
+        exp_plus_normal = self.calc_expected_forge_plus(slots_normal, extra_ingot_restores=0, is_special=False)
+        exp_plus_la_ingot = self.calc_expected_forge_plus(slots_la_unique, extra_ingot_restores=3, is_special=True)
         s_slots = round(exp_plus_normal * 0.55)
         q_slots = round(exp_plus_normal * 0.25)
         d_slots = max(0, round(exp_plus_normal) - s_slots - q_slots)
 
         w_raw = self.wpn_raw_base(rec_lv, b_str)
         wpn_crafted = w_raw * 1.12 * (1.0 + s_slots * a.up_sharpness_atk_pct)
-        bal_sheet = self.calc_combatant_sheet(rec_lv, b_str, b_agi, wpn_crafted, "ONE_HAND_SWORD", a.dr_bal_swordsman, q_slots)
+        bal_sheet = self.calc_combatant_sheet(
+            rec_lv, b_str, b_agi, wpn_crafted, "ONE_HAND_SWORD", a.dr_bal_swordsman, q_slots, floor_idx=eff_floor
+        )
         std_atk = round(bal_sheet["total_atk"])
 
         if is_under and idx == 10:
@@ -1201,8 +1292,16 @@ class AceCorePipelineV73:
                     conn_type = "SAME_WEAPON_STANCE_40PCT"
                     cd_gate = 0.0
 
-                saved_f = round(s1.base_delay_f * cut_ratio)
-                effective_delay_f = max(self.ax.min_delay_floor_frames, s1.base_delay_f - saved_f)
+                raw_saved_f = round(s1.base_delay_f * cut_ratio)
+                # 連攜後硬直不可高於起手技原始硬直（避免 400 ms 下限鉗制造成「連攜反而變慢」）
+                effective_delay_f = min(
+                    s1.base_delay_f,
+                    max(self.ax.min_delay_floor_frames, s1.base_delay_f - raw_saved_f),
+                )
+                actual_saved_f = s1.base_delay_f - effective_delay_f
+                clamped_by_floor = (s1.base_delay_f - raw_saved_f) < self.ax.min_delay_floor_frames
+                base_delay_ms = round(s1.base_delay_f * 1000 / self.ax.fps)
+                effective_delay_ms = round(effective_delay_f * 1000 / self.ax.fps)
                 edges.append({
                     "from_ss_id": s1.ss_id,
                     "to_ss_id": s2.ss_id,
@@ -1211,8 +1310,12 @@ class AceCorePipelineV73:
                     "just_frame_window_f": self.ax.just_frame_window_f,
                     "delay_cut_ratio": cut_ratio,
                     "bridge_internal_cd_sec": cd_gate,
-                    "base_frames_saved": saved_f,
-                    "effective_delay_ms": round(effective_delay_f * 1000 / self.ax.fps),
+                    "raw_frames_saved": raw_saved_f,
+                    "base_frames_saved": actual_saved_f,
+                    "actual_frames_saved": actual_saved_f,
+                    "actual_ms_saved": max(0, base_delay_ms - effective_delay_ms),
+                    "clamped_by_floor": clamped_by_floor,
+                    "effective_delay_ms": effective_delay_ms,
                     "effective_delay_f": effective_delay_f,
                     "min_unlock_floor": max(s1.unlock_floor, s2.unlock_floor),
                 })
@@ -1228,7 +1331,8 @@ class AceCorePipelineV73:
             elif step < self.ax.catalyst_safe_threshold_slot:
                 destroy_raw = round((step - 15) * 0.012, 4)
             else:
-                destroy_raw = round(0.18 + (step - 29) * 0.022, 4)
+                # 接續第 29 階 (14 * 0.012 = 0.168)，避免 29→30 階出現不連續跳躍
+                destroy_raw = round(0.168 + (step - 29) * 0.022, 4)
             col_mult = round(1.0 + 0.08 * (step ** 1.48), 2)
             cat_mult = 2.20 if step >= self.ax.catalyst_safe_threshold_slot else 1.00
             rows.append({
@@ -1330,14 +1434,23 @@ class AceCorePipelineV73:
                 "s16_enhance_cap": s16_enh_cap,
                 "s16_enhance_cap_special": self.ax.s16_enhance_level_cap_special,
                 "enhance_rates_1_to_cap": [self.forge_step_success_prob(i) for i in range(1, s16_enh_cap + 1)],
-                "expected_plus_by_slots": {
-                    str(n): self.calc_expected_forge_plus(n, 0) for n in (4, 6, 8, 10, 12, 50)
-                },
+                "expected_plus_by_slots": (
+                    {
+                        **{str(n): self.calc_expected_forge_plus(n, 0, is_special=False) for n in (4, 6, 8, 10)},
+                        "12": self.calc_expected_forge_plus(12, 0, is_special=True),
+                        "15": self.calc_expected_forge_plus(15, 0, is_special=True),
+                    }
+                    if self.ax.use_s16_enhance_cap
+                    else {str(n): self.calc_expected_forge_plus(n, 0) for n in (4, 6, 8, 10, 12, 50)}
+                ),
+                "expected_plus_50_slot_alt_ref": self.calc_expected_forge_plus(50, 0, max_plus_cap=50),
                 "on_fail_explore": "keep",
                 "on_fail_ironman": "shatter",
+                "ironman_shatter_starts_at_step": 16,
             },
             "S26_status": {
-                "id_map": {a.ailment_id: a.s16_status_id for a in AILMENTS_DB.values()},
+                "id_map": {a.ailment_id: a.s16_status_id for a in self.status_sys.ailments.values()},
+                "matches_s16_durations_and_ticks": self.ax.profile == "s16_default",
                 "buildup_layer_optional": True,
                 "spare_last_point_for_lethal_mode": False,
             },
@@ -1423,8 +1536,11 @@ class AceCorePipelineV73:
         boss_enraged = False
         combo_lock_holder: Optional[str] = None
         combo_lock_frames: int = 0
-        la_attacker = "桐人(二刀流冠位)"
+        la_attacker: Optional[str] = None
+        outcome: str = "TIMEOUT"
         pending_cleanse_frame: Optional[int] = None
+        potion_heal_cap_base = round(zone["hp_striker"] * 0.45)
+        para_dur = self.status_sys.ailments["PARALYSIS"].active_duration_sec
 
         combat_logs: List[str] = []
         phys_map = {"SLASH": zone["dmg_mult_slash"], "PIERCE": zone["dmg_mult_pierce"], "BLUNT": zone["dmg_mult_blunt"]}
@@ -1454,14 +1570,22 @@ class AceCorePipelineV73:
                 if st["potion_cast_f"] > 0:
                     st["potion_cast_f"] -= 1
                     if st["potion_cast_f"] == 0:
+                        total_heal = float(min(round(st["max_hp"] * 0.48), potion_heal_cap_base))
                         st["hot_remaining_sec"] = 5.0
+                        st["hot_budget"] = total_heal
+                        st["hot_hps"] = total_heal / 5.0
                         if frame <= 600:
                             combat_logs.append(
-                                f"[{t_sec:>5.2f}s | F{frame:>4d}] {pid} 完成 {a.potion_uncork_frames}F ({a.potion_uncork_frames / a.fps:.2f}s) 拔塞飲用，開啟 5 秒藥水緩回"
+                                f"[{t_sec:>5.2f}s | F{frame:>4d}] {pid} 完成 {a.potion_uncork_frames}F ({a.potion_uncork_frames / a.fps:.2f}s) 拔塞飲用，開啟 5 秒藥水緩回（上限 {round(total_heal)} HP）"
                             )
                 if st["hot_remaining_sec"] > 0.0:
-                    st["hp"] = min(float(st["max_hp"]), st["hp"] + st["max_hp"] * 0.095 * dt)
+                    rem_budget = st.get("hot_budget", 0.0)
+                    tick_heal = min(rem_budget, st.get("hot_hps", 0.0) * dt)
+                    st["hp"] = min(float(st["max_hp"]), st["hp"] + tick_heal)
+                    st["hot_budget"] = max(0.0, rem_budget - tick_heal)
                     st["hot_remaining_sec"] = max(0.0, st["hot_remaining_sec"] - dt)
+                    if st["hot_budget"] <= 0.0:
+                        st["hot_remaining_sec"] = 0.0
                 if (
                     st["hp"] < st["max_hp"] * 0.48
                     and st["hot_remaining_sec"] <= 0.0
@@ -1545,11 +1669,13 @@ class AceCorePipelineV73:
                     break
 
             if boss_hp <= 0.0:
+                outcome = "VICTORY"
                 break
 
             if poise_eng.exposed_timer_sec <= 0.0 and frame % 90 == 0:
                 target_id, h_score, reason = aggro.select_boss_target(party)
                 if not target_id:
+                    outcome = "PARTY_WIPED"
                     break
                 if frame == 360 and party["桐人(二刀流冠位)"]["life_state"] == "ALIVE":
                     b_victim = "桐人(二刀流冠位)"
@@ -1571,7 +1697,7 @@ class AceCorePipelineV73:
                     vst["hp"] = max(float(round(vst["max_hp"] * 0.14)), vst["hp"] - hit_dmg)
                     self.status_sys.apply_buildup_and_tick(vst, "PARALYSIS", 999.0, 0.0, death_rule_mode)
                     combat_logs.append(
-                        f"[{t_sec:>5.2f}s | F{frame:>4d}] 頭目麻痺毒針命中 {victim} 跌入紅血（{int(vst['hp'])} HP）+ 5.0s 麻痹鎖選單"
+                        f"[{t_sec:>5.2f}s | F{frame:>4d}] 頭目麻痺毒針命中 {victim} 跌入紅血（{int(vst['hp'])} HP）+ {para_dur:.1f}s 麻痹鎖選單"
                     )
                     new_t, new_s, new_r = aggro.select_boss_target(party)
                     combat_logs.append(
@@ -1607,6 +1733,26 @@ class AceCorePipelineV73:
                         self.status_sys.apply_buildup_and_tick(
                             tst, zone["boss_primary_ailment"], zone["boss_ailment_buildup_hit"] * buildup_factor, 0.0, death_rule_mode
                         )
+
+        if outcome != "VICTORY" or la_attacker is None:
+            if outcome == "PARTY_WIPED":
+                note = "[全滅撤退] 小隊全體倒地／陣亡，未擊殺頭目，不發放 LA 唯一神裝與稀有掉落"
+                combat_logs.append(f"[END   | F{max_frames:>4d}] {note}")
+            else:
+                note = f"[超時未擊殺] 180s 時限屆滿，頭目仍剩 {round(boss_hp):,} HP，不發放 LA 唯一神裝與稀有掉落"
+                combat_logs.append(f"[END   | F{max_frames:>4d}] {note}")
+            return combat_logs, {
+                "outcome": outcome,
+                "boss_killed": False,
+                "boss_hp_remaining": round(boss_hp),
+                "la_mode": la_mode,
+                "la_winner": None,
+                "beater_stigma_applied": False,
+                "la_unique_reward": None,
+                "la_audit_note": note,
+                "mvp_player": None,
+                "member_settlement": {},
+            }
 
         pity_ingots = {pid: i + 3 for i, pid in enumerate(party)}
         loot_report = self.loot_sys.settle_boss_raid_loot(
@@ -1660,7 +1806,7 @@ def run_ace_core_audit_v7_3(
     if dr_vs_4f < 0.88 or bh_78 * 10.0 < 500.0 or bh_78 <= mob_dps_4f * 3.0:
         alerts.append(f"[跨級防禦失敗] Lv.78 回 4F 免傷({dr_vs_4f:.2f})/戰鬥治療({bh_78}HP/s)未能壓制低級怪！")
 
-    # 4. [M-2] 嚴禁 C_BURST / >=70F 重硬直向下取消，嚴禁體術半空(HIGH/THRUST)踢腿
+    # 4. [M-2] 嚴禁 C_BURST / >=70F 重硬直向下取消，嚴禁體術半空(HIGH/THRUST)踢腿，且連攜不可慢於原招
     grounded = {"LOW", "LEFT", "RIGHT"}
     if not edges:
         alerts.append("[連攜拓撲空表] 合法連攜邊數為 0！")
@@ -1669,6 +1815,9 @@ def run_ace_core_audit_v7_3(
         s_to = SWORD_SKILLS_DB[e["to_ss_id"]]
         if s_from.branch_track == "C_BURST" or s_from.base_delay_f >= ax.no_roll_cancel_threshold_f:
             alerts.append(f"[連攜漏洞] 重硬直／奧義 {s_from.ss_id} 違規向下派生連攜！")
+            break
+        if e["effective_delay_f"] > s_from.base_delay_f or e["actual_frames_saved"] < 0:
+            alerts.append(f"[連攜倒退] {s_from.ss_id}->{s_to.ss_id} 鉗制後硬直({e['effective_delay_f']}F)高於原招({s_from.base_delay_f}F)！")
             break
         if (s_from.weapon_tree == "MARTIAL_ARTS") ^ (s_to.weapon_tree == "MARTIAL_ARTS"):
             if s_from.end_stance not in grounded or s_to.start_stance not in grounded or e["bridge_internal_cd_sec"] < 3.0:
@@ -1692,19 +1841,20 @@ def run_ace_core_audit_v7_3(
     if not ok_ab or ok_bc_kite:
         alerts.append("[風箏漏洞 M-3a] 剛退下火線的隊員 B 在 2.0s 時違規發起二次輪轉 Switch！")
 
-    # 6. 麻痺 5.0s 全週期屏蔽覆蓋校驗（3.2s 時仍不可被處決轉火）
+    # 6. 麻痺全週期屏蔽覆蓋校驗（S16=10.0s / alt=5.0s；3.2s 時仍不可被處決轉火）
+    para_dur = pipeline.status_sys.ailments["PARALYSIS"].active_duration_sec
     ag2 = DynamicAggroSwitchEngineV73(ax)
     ag2.register_combatant("TANK", 200.0)
     ag2.register_combatant("ASUNA", 900.0)
     mp2 = {
         "TANK": {"hp": 16000, "max_hp": 20000, "menu_locked": False, "action_disabled": False, "locked_delay_f": 0, "ailment_timers": {}},
-        "ASUNA": {"hp": 1800, "max_hp": 15000, "menu_locked": True, "action_disabled": True, "locked_delay_f": 0, "ailment_timers": {"PARALYSIS": 5.0}},
+        "ASUNA": {"hp": 1800, "max_hp": 15000, "menu_locked": True, "action_disabled": True, "locked_delay_f": 0, "ailment_timers": {"PARALYSIS": para_dur}},
     }
     ag2.execute_switch("TANK", "ASUNA", mp2)
-    ag2.step_time(3.2)
-    picked_32, _, _ = ag2.select_boss_target(mp2)
-    if picked_32 != "TANK":
-        alerts.append("[Switch斷層] 第 3.2s 麻痺尚未結束但仇恨屏蔽罩提前失效！")
+    ag2.step_time(max(3.2, para_dur * 0.64))
+    picked_mid, _, _ = ag2.select_boss_target(mp2)
+    if picked_mid != "TANK":
+        alerts.append(f"[Switch斷層] 麻痺({para_dur:.1f}s)尚未結束但仇恨屏蔽罩提前失效！")
 
     # 7. [M-3b] 團本頭目動態韌性縮放校驗（48 人 / 6 人 >= 5.5x）
     p6 = BossPoiseGaugeEngineV73(ax, 95, 6).max_poise()
@@ -1724,8 +1874,8 @@ def run_ace_core_audit_v7_3(
     if abs(r1 - r100) > 1e-4:
         alerts.append("[尺度失真] 1F 與 100F 喝藥瞬時嘲諷衰減速率不一致！")
 
-    # 9. 真傷致死、10s 還魂聖晶石與黑鐵宮遺產封存單測
-    dummy = {"hp": 80.0, "max_hp": 10000, "level": 75, "str": 150, "agi": 150, "life_state": "ALIVE"}
+    # 9. 真傷致死、10s 還魂聖晶石與黑鐵宮遺產封存單測（相容 S16 0.5%/s 與 alt 3.5%/s 毒傷）
+    dummy = {"hp": 40.0, "max_hp": 10000, "level": 75, "str": 150, "agi": 150, "life_state": "ALIVE"}
     pipeline.status_sys.apply_buildup_and_tick(dummy, "DEADLY_POISON", 9999.0, 1.0, "IRONMAN_LEGACY_ECHO")
     if dummy["life_state"] != "DOWNED_REVIVABLE":
         alerts.append("[不死鎖血漏洞] 猛毒真傷未能將殘血單位擊倒進入 10s 破碎窗！")
@@ -1733,10 +1883,17 @@ def run_ace_core_audit_v7_3(
     if dummy["life_state"] != "PERMADEATH" or not dummy.get("legacy_vault_ready", False):
         alerts.append("[遺產封存異常] 10s 超時後未正確進入 PERMADEATH 及遺物待繼承態！")
 
-    # 10. [M-4a] 不可逆 50 槽鍛造 DP 期望收斂校驗（[36.0, 41.0]）
-    exp_50 = pipeline.calc_expected_forge_plus(50, extra_ingot_restores=0)
+    # 10. [M-4a] 不可逆 50 槽鍛造 DP 參考基準（[36.0, 41.0]）與 S16 +10/+15 封頂校驗
+    exp_50 = pipeline.calc_expected_forge_plus(50, extra_ingot_restores=0, max_plus_cap=50)
     if not (36.0 <= exp_50 <= 41.0):
         alerts.append(f"[鍛造膨脹異常 M-4a] 50 槽不可逆錘煉自然期望為 +{exp_50}，偏離 [36.0, 41.0]！")
+    if ax.use_s16_enhance_cap:
+        for z in zones:
+            if z["expected_natural_plus"] > ax.s16_enhance_level_cap or z["expected_la_ingot_plus"] > ax.s16_enhance_level_cap_special:
+                alerts.append(
+                    f"[S16 強化越界] {z['zone_id']} 自然 +{z['expected_natural_plus']} / LA +{z['expected_la_ingot_plus']} 超出 S16 +{ax.s16_enhance_level_cap}/+{ax.s16_enhance_level_cap_special} 上限！"
+                )
+                break
 
     # 11. 防碰瓷搶 LA 門禁與 PRD 常數校驗
     fake_tel = {
@@ -1792,7 +1949,7 @@ def generate_bundle(pipeline: AceCorePipelineV73) -> Tuple[Dict, List[Dict], Lis
         row["base_delay_ms"] = round(s.base_delay_f * 1000 / fps)
         ss_rows.append(row)
     connect_edges = pipeline.build_connect_edges()
-    ailment_rows = [asdict(a) for a in AILMENTS_DB.values()]
+    ailment_rows = [asdict(a) for a in pipeline.status_sys.ailments.values()]
     loot_prd_rows = pipeline.loot_sys.export_loot_tiers_table()
     forge_rows = pipeline.build_forge_curve_50()
     pvp_rows = pipeline.build_pvp_cursor_rules()
@@ -1861,7 +2018,10 @@ def main() -> int:
     for line in logs:
         print(" ", line)
     print(f"\n[結算] {loot_res['la_audit_note']}")
-    print(f"  LA 掉落：{loot_res['la_unique_reward']} | MVP：{loot_res['mvp_player']}")
+    if loot_res["boss_killed"]:
+        print(f"  LA 掉落：{loot_res['la_unique_reward']} | MVP：{loot_res['mvp_player']}")
+    else:
+        print(f"  結果：{loot_res['outcome']} | 頭目剩餘 HP：{loot_res['boss_hp_remaining']:,} | 無掉落")
     return 1 if alerts else 0
 
 

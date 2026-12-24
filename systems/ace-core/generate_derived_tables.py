@@ -14,6 +14,7 @@ ACE-Core v7.3 衍生配表擴展生成器（已修復 KeyError 與公式漂移�
 from __future__ import annotations
 
 import argparse
+import math
 import os
 from typing import Dict, List
 
@@ -81,7 +82,7 @@ def generate_derived_tables(
                         if rar_id == "T5_LA_UNIQUE"
                         else max(4, round(std_slots * slot_ratio))
                     )
-                    exp_plus = pipeline.calc_expected_forge_plus(max_slots)
+                    exp_plus = pipeline.calc_expected_forge_plus(max_slots, is_special=(rar_id == "T5_LA_UNIQUE"))
                     sharp_pts = round(exp_plus * 0.65)
                     atk_plus0 = round(wpn_raw * m_rar * m_arch)
                     atk_forged = round(atk_plus0 * (1.0 + sharp_pts * pipeline.ax.up_sharpness_atk_pct))
@@ -102,6 +103,7 @@ def generate_derived_tables(
                         "max_durability": dur_scaled,
                     })
 
+        # 小怪基準 DPS（不含暴擊期望與硬直修正的簡化常係數 1.52，區別於頭目戰公式 1.36×crit/(1−0.35×delay_cut)）
         dps_vs_mob = z["std_master_total_atk"] * (1.0 - pipeline.ax.dr_mob) * 1.52
         exp_std = round(25 + 8.0 * lv + 0.60 * (lv ** 2))
         exp_to_next = pipeline.player_exp_to_next(lv)
@@ -131,7 +133,8 @@ def generate_derived_tables(
             "zone_id": zid,
             "rec_lv": lv,
             "exp_to_next_lv": exp_to_next,
-            "std_mobs_to_level_up": max(1, round(exp_to_next / max(1, exp_std))),
+            # 無條件進位，確保擊殺表列數量一定能累積滿升級所需經驗
+            "std_mobs_to_level_up": max(1, math.ceil(exp_to_next / max(1, exp_std))),
             "light_coat_armor_42pct": round(arm_agi * 0.42),
             "medium_breastplate_42pct": round(arm_bal * 0.42),
             "heavy_fullplate_total": arm_str_body,
