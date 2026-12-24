@@ -1,11 +1,11 @@
 ---
 rfc_id: "RFC-0012" # 2026-12-22 核對：main 已合併 0001–0004、0006、0010；開放 PR 已佔 0005 (#364)、0007 (#405)、0008 (#441)、0009 (#457)、0011 (#630, @jeffery0103)，故採用下一個空號 0012
-title: "Project CARDINAL（ACE-Core）：對接 S16/S19/S20/S26 的戰鬥、Boss 與經濟數值母盤"
+title: "ACE-Core：對接 S16/S19/S20/S26 的戰鬥、Boss 與經濟數值母盤"
 author: "@waterdolphinkiller"
 status: "Draft" # Draft | Under Review | Accepted | Rejected | Superseded
 created: "2026-12-22"
 ai_assisted: true
-ai_role: "依據作者原始 Project CARDINAL v7.3 PDF 與互動 HTML 整理為純文字模組、修復已知 Bug、建立 s16_default 雙 Profile 轉接與單元測試，待人工審校"
+ai_role: "依據作者原始 v7.3 數值設計 PDF 與互動 HTML 整理為純文字模組、修復已知 Bug、建立 s16_default 雙 Profile 轉接與單元測試，待人工審校"
 human_reviewed: false
 human_curator: "@waterdolphinkiller"
 affects:
@@ -14,13 +14,14 @@ affects:
   - "systems/integration/README.md（新增 S39 草案／可選）"
 ---
 
-# RFC-0012：Project CARDINAL（ACE-Core）— 對接 S16/S19/S20/S26 的戰鬥、Boss 與經濟數值母盤
+# RFC-0012：ACE-Core — 對接 S16/S19/S20/S26 的戰鬥、Boss 與經濟數值母盤
 
-> **專案代號**：`Project CARDINAL（卡迪納爾核心數值中樞）`  
-> **工程全稱**：《艾恩葛朗特全生態幀數級戰鬥與經濟仿真系統》（Aincrad Combat, Economy & Frame-Topology System，簡稱 **ACE-Core**）。  
-> **架構方針（方案 A）**：**零修改**既有 `S16`（`systems/stats/`、`docs/shared/stats/`）、`S19`、`S20`、`S26`、`S32`、`S36` 與任何樓層；預設 `--profile s16_default` 唯讀讀取 S16 錨點，專責填補本倉目前留空的傷害、護甲、60Hz 連攜、仇恨/Switch、Boss 韌性、四階小怪、PRD 掉落、防碰瓷 LA、`Col` 經濟漏斗與自動化紅線門禁。
+> **工程全稱**：《艾恩葛朗特全生態幀數級戰鬥與經濟仿真系統》（Aincrad Combat, Economy & Frame-Topology System，統一簡稱 **ACE-Core**）。  
+> **架構方針（方案 A）**：**零修改**既有 `S16`（`systems/stats/`、`docs/shared/stats/`）、`S19`、`S20`、`S26`、`S32`、`S36` 與任何樓層；預設 `--profile s16_default` 唯讀讀取 S16 錨點，專責填補本倉目前留空的傷害、護甲、60Hz 連攜、仇恨/Switch、Boss 韌性、四階小怪、PRD 掉落、防碰瓷 LA、`Col` 經濟漏斗與自動化自訂紅線回歸門禁。
 
 ## 1. 動機與背景（Motivation）
+
+（註：本提案早期草稿曾以「Project CARDINAL」作為致敬 SAO 原著中樞的暫定代號；為避免與本倉既有 `systems/cardinal/`、`#405` RFC-0007 及 `@Cardinal-git` 混淆，依審查意見現已全案統一命名為 **ACE-Core**。）
 
 倉庫既有執行層模組已相當完整：
 - **S16**（`systems/stats/stats-rules.yaml`、`docs/shared/stats/stats-core.js`）：角色屬性、HP、負重、SP、耐久、攻速倍率、Arms Blast 與狀態定義；
@@ -49,9 +50,9 @@ affects:
 
 ### 2.2 雙 Profile 衝突隔離設計
 
-預設 **`s16_default`** 完全遵從 `#315` 與 `#444` 定案；原稿 v7.3 實驗設定隔離於 **`cardinal_v7_3_alt`** 供本 RFC 討論：
+預設 **`s16_default`** 完全遵從 `#315` 與 `#444` 定案；原稿 v7.3 實驗設定隔離於 **`ace_v7_3_alt`** 供本 RFC 討論：
 
-| 衝突項 | `s16_default`（預設） | `cardinal_v7_3_alt`（RFC 備選） |
+| 衝突項 | `s16_default`（預設） | `ace_v7_3_alt`（RFC 備選） |
 | :--- | :--- | :--- |
 | 幣別 | `Col`（柯爾） | `Col`（原稿曾寫 `Cor`） |
 | 等級上限／配點 | Lv.1–135，無自由配點，自動 `10 + floor(1.5 × (L−1))` | Lv.1–130，`20 + 3L` 自由配點 |
@@ -83,12 +84,12 @@ affects:
 6. **`Col` 經濟漏斗（每小時 90 隻怪）**：
    - `mob_col = round(15 + 5L + 0.38L²)`、`potion_col_price = round(mob_col × 2.4)`；
    - `sink_ratio = (round(mob_col × 8.5) + potion_col_price × 9 + round(mob_col × (24 + 14 × progress))) / (mob_col × 90)`（紅線區間 `[0.45, 0.88]`）。
-7. **12 維自動化紅線門禁**：`run_cardinal_audit_v7_3()` 在 `s16_default` 與 `cardinal_v7_3_alt` 皆要求 `0` 告警。
+7. **12 維自動化自訂紅線回歸門禁**：`run_ace_core_audit_v7_3()` 在 `s16_default` 與 `ace_v7_3_alt` 皆要求對自訂紅線達 `0` 告警。**註：「0 告警」僅表示數值通過本案自訂之防改壞回歸紅線（不出現重衛秒殺、雙維失衡、連攜規則違規或經濟漏斗跑偏），並不等於已驗證實戰好玩度**；後續待實際有一兩層接入開打測試後，再依體感回饋回調紅線閾值。
 
 ### 2.4 檔案結構與格式
 
-- `systems/ace-core/`：Python 3.9+ 零依賴母盤引擎、衍生配表腳本、總包建置器（`build_ace_core.py --check`）、Markdown 字典與公式手冊、單元測試。
-- `docs/shared/ace-core/`：自動生成的 `ace-core-bundle.json`（UTF-8 JSON）與互動調參頁 `index.html`（單檔 HTML，外鏈 CDN，零 `localStorage` 寫入）。
+- `systems/ace-core/`：Python 3.9+ 零依賴母盤引擎（`ace_core_engine.py`）、衍生配表腳本、總包建置器（`build_ace_core.py --check`）、Markdown 字典與公式手冊、單元測試。
+- `docs/shared/ace-core/`：自動生成的 `ace-core-bundle.json`（UTF-8 JSON）與互動調參頁 `index.html`（單檔 HTML，外鏈 CDN，零 `localStorage` 寫入；**預設載入 `s16_default`，並附切換鍵對照 `ace_v7_3_alt`**）。
 - 原 3 份 PDF（共 ~10 MB）不入庫。
 
 ### 2.5 原著錨點與專案擴寫邊界
@@ -109,7 +110,7 @@ affects:
 | **`@jeffery0103`** | `S16`（`#315`/`#595`）、`RFC-0011` 主程式統一掛載（`#630`）、`aincrad-save`（`#787`） | 讓號避開 `RFC-0011` 改用 **`RFC-0012`**；唯讀讀取 `S16 stats-rules.json`；不碰 `#787` 存檔格式；未來若 `#630` 主程式架構通過，本總包可作為可選數值資料源由主程式掛載，**不要求任何樓層自行改碼** |
 | **`@tas287`** | `S19` shop、`S20` forge、`S26` status、`S32` feel、`S36` status-hud | 完整保留各純規則執行器與 UI 模組的所有權與 API；`integration.*` 僅輸出可選參考負載，是否對接由原作者與維護者共同拍板 |
 | **`@YiShan8787`、`@james941022`** | 自訂技能規格與平衡流程（`#494`） | 完全沿用 `#494` 已拍板的 **`ms` 唯一權威時間單位**、預設無冷卻、一般攻擊 `1.0` 倍率基準與按鍵解耦原則；`*_f` 僅供 60Hz 換算參考 |
-| **`@HentaiP`** | `RFC-0002`、`RFC-0006`、`#405 RFC-0007`（Cardinal Agent） | 本案「Project CARDINAL」僅為數值母盤致敬代號，工程簡稱 **`ACE-Core`**；與 `systems/cardinal/`（The Seed 轉換層）及 `#405`（Cardinal AI Agent）職責正交、互不取代 |
+| **`@HentaiP`** | `RFC-0002`、`RFC-0006`、`#405 RFC-0007`（Cardinal Agent） | 依審查意見全案統一命名為 **`ACE-Core`**（不使用 Cardinal 命名），與 `systems/cardinal/`（The Seed 轉換層）、`#405` 及 `@Cardinal-git` 職責正交且名稱完全區隔 |
 
 ## 3. 影響範圍（Impact）
 
@@ -128,7 +129,7 @@ affects:
 1. 收招硬直下限要維持全塔 `400 ms`（`24F`），還是改為依武器／招式分級（目前 `systems/skills/sword-skills/` 內亦有 5 招低於 `0.4s`）？
 2. 異常狀態是否要在 `S26 status.js` 上加掛可選的「積蓄槽／耐受遞增」觸發層？
 3. 鍛造強化要維持 `#315` 的 `+10`（特殊 `+15`），還是另開賽季／硬核規則支援 50 格不可逆錘煉槽？
-4. 是否將互動調參台 `docs/shared/ace-core/index.html` 同步增加 `s16_default` 預設切換鍵（目前保留原稿 `cardinal_v7_3_alt` 檢視並加註提示）？
+4. ~~是否將互動調參台 `docs/shared/ace-core/index.html` 同步增加 `s16_default` 預設切換鍵？~~（**已依 `@HentaiP` 建議採行**：預設顯示 `s16_default`，並於頁首提供切換鍵切至 `ace_v7_3_alt` 對照。）
 5. 地下黑鐵宮 `B1–B10` 是否保留為獨立可選擴寫區域，或移至專屬世界事件文件？
 6. 依 `CONTRIBUTING.md` Tier 4 規則，本 RFC 開放公開討論至少 72 小時。
 

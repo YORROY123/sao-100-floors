@@ -1,12 +1,12 @@
 {
   "_source": {
     "generated_by": "systems/ace-core/build_ace_core.py",
-    "engine": "systems/ace-core/project_cardinal_v7_3_gold.py",
-    "engine_sha256": "788123281ae6e5e9d5ef40f8ffdbbaae5cee2192da776688271889b2cb8435a5",
+    "engine": "systems/ace-core/ace_core_engine.py",
+    "engine_sha256": "f1cc57f0df110a04a4765254cc24b09af2a5a2ec73a56a6e84add22042109740",
     "s16_rules": "docs/shared/stats/stats-rules.json",
     "s16_rules_sha256": "b512bf1fa574bb1c1316f0dff3a001439832cbeeb50ff040c59721c2a8608f32",
     "profile": "s16_default",
-    "note": "Generated file. Edit systems/ace-core/project_cardinal_v7_3_gold.py, then run: python systems/ace-core/build_ace_core.py"
+    "note": "Generated file. Edit systems/ace-core/ace_core_engine.py, then run: python systems/ace-core/build_ace_core.py"
   },
   "meta": {
     "schema_version": "7.3.0-aincrad-gold-master",
@@ -175,6 +175,7 @@
     }
   },
   "audit_alerts": [],
+  "audit_note": "12 項自訂防改壞數理紅線回歸檢查結果；0 告警僅表示未違反本案自訂紅線，不代表已驗證實戰好玩度，待樓層實戰測試後再行校調。",
   "zones": {
     "1F": {
       "zone_id": "1F",
@@ -9725,7 +9726,7 @@
     }
   ],
   "alt_profile_comparison": {
-    "profile": "cardinal_v7_3_alt",
+    "profile": "ace_v7_3_alt",
     "status": "rfc_discussion_only",
     "max_player_level": 130,
     "free_stat_points_enabled": true,

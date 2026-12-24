@@ -7,14 +7,14 @@ human_curator: "@waterdolphinkiller"
 
 # ACE-Core 共用資料包與互動調參台（`S39` 草案／可選）
 
-規格與 RFC：[`rfcs/0012-project-cardinal-ace-core.md`](../../../rfcs/0012-project-cardinal-ace-core.md) · 唯一原始碼：[`systems/ace-core/`](../../../systems/ace-core/README.md)（對齊 `#494` 以 `ms` 為權威時間單位；不覆寫 `#630` RFC-0011；須獨立審查通過後方可轉正式）
+規格與 RFC：[`rfcs/0012-ace-core.md`](../../../rfcs/0012-ace-core.md) · 唯一原始碼：[`systems/ace-core/`](../../../systems/ace-core/README.md)（對齊 `#494` 以 `ms` 為權威時間單位；不覆寫 `#630` RFC-0011；與 `systems/cardinal/`、`#405` 及 `@Cardinal-git` 職責正交且名稱完全區隔；須獨立審查通過後方可轉正式）
 
 ## 檔案
 
 | 檔案 | 說明 |
 | :--- | :--- |
-| `index.html` | **互動式 60Hz 黃金母盤調參終端**（支援即時滑塊、12/12 紅線審計、50 槽模擬錘煉、Poise 與 10,800 幀回放；零 `localStorage` 寫入）。**注意：需聯網載入外部 CDN（Tailwind 3.4.17、Chart.js 4.4.1、Lucide 0.460.0、Google Fonts），預設檢視為原稿 `cardinal_v7_3_alt` 公理參數。** |
-| `ace-core-bundle.json` | **自動產生，請勿手改**。預設以 `s16_default` Profile 產出（與 `S16 stats-rules.json` 同步），內含 `meta`、`integration`、`zones`、`sword_skills`、`skill_connect_edges`、`unique_skills`、`ailments`、`loot_prd`、`forge_curve_50`、`pvp_cursor_rules`、`legacy_and_echo_rules` 與 `alt_profile_comparison`。 |
+| `index.html` | **ACE-Core 互動式 60Hz 數值調參終端**（**預設載入 `s16_default`**，可於頁首切換至 `ace_v7_3_alt` 備選對照；支援即時滑塊、12 維自訂紅線回歸檢查、鐵匠鋪 DP、Poise 與 10,800 幀回放；零 `localStorage` 寫入）。**注意：需聯網載入外部 CDN（Tailwind 3.4.17、Chart.js 4.4.1、Lucide 0.460.0、Google Fonts）；頁內「0 告警」僅代表通過本案自訂防改壞紅線，實戰手感仍待樓層實測校調。** |
+| `ace-core-bundle.json` | **自動產生，請勿手改**。預設以 `s16_default` Profile 產出（與 `S16 stats-rules.json` 同步），內含 `meta`、`integration`、`audit_alerts`、`audit_note`、`zones`、`sword_skills`、`skill_connect_edges`、`unique_skills`、`ailments`、`loot_prd`、`forge_curve_50`、`pvp_cursor_rules`、`legacy_and_echo_rules` 與 `alt_profile_comparison`（`ace_v7_3_alt`）。 |
 
 ## 前端接入範例（對接 S19 / S20 / S26 / S32）
 

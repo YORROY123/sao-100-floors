@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Project CARDINAL v7.3 Gold Master — 艾恩葛朗特 60Hz 戰鬥、Boss 與經濟數值母盤 (ACE-Core)
+ACE-Core v7.3 — 艾恩葛朗特 60Hz 戰鬥、Boss 與經濟數值母盤
 Schema Version: 7.3.0-aincrad-gold-master (with s16_default adapter for sao-100-floors)
 
 License: MIT (code) / CC-BY-SA-4.0 (world-lore & numeric design specs)
-AI-assisted: true (reconstructed cleanly from author PDFs & interactive HTML, extended with s16_default profile, verified by unit tests & 12-check audit)
+AI-assisted: true (reconstructed cleanly from author PDFs & interactive HTML, extended with s16_default profile, verified by unit tests & 12-check self-defined redline regression audit)
 Human-reviewed: false
 
 雙 Profile 設計（方案 A — 零衝突對接 sao-100-floors 既有共用系統）：
@@ -13,7 +13,7 @@ Human-reviewed: false
     沿用無自由配點自動 STR/AGI、Lv.135 上限、S16 HP/EXP 公式、400ms 收招下限、Col 幣別、
     一般 +10（特殊 +15）強化上限與 S16 狀態 ID；ACE-Core 專責補齊傷害公式、雙曲線護甲 K(L)、
     跨級免傷、60Hz 劍技連攜圖、仇恨/Switch、Boss Poise、PRD 掉落、防碰瓷 LA 與 Col 漏斗。
-  - cardinal_v7_3_alt（RFC 備選對照）：完整保留原稿 v7.3 Gold Master 公理（20+3L 自由配點、
+  - ace_v7_3_alt（RFC 備選對照）：完整保留原稿 v7.3 實驗公理（20+3L 自由配點、
     Lv.130 上限、260+24L+2.02L^2 HP、8F 收招下限、50 格不可逆錘煉槽與高致死異常數值）。
 
 零第三方相依：僅使用 Python 3.9+ 標準函式庫。
@@ -58,9 +58,9 @@ def s16_exp_to_next(level: int) -> int:
 # 模組一：全局第一性原理公理配置 (Single Source of Truth — v7.3 Gold)
 # =====================================================================
 @dataclass(frozen=True)
-class CardinalAxiomsV73:
+class AceCoreAxiomsV73:
     schema_version: str = "7.3.0-aincrad-gold-master"
-    profile: str = "s16_default"  # "s16_default" | "cardinal_v7_3_alt"
+    profile: str = "s16_default"  # "s16_default" | "ace_v7_3_alt"
     currency_unit: str = "Col"
     fps: int = 60
     max_player_level: int = 135
@@ -73,7 +73,7 @@ class CardinalAxiomsV73:
 
     # 1. 角色生命、雙維成長與跨級動態護甲公理
     #    s16_default 使用 s16_hp_max(L)（Lv.1=342, Lv.78=14,500）
-    #    cardinal_v7_3_alt 使用 hp_base + hp_linear*L + hp_quad*L^2（Lv.78=14,422）
+    #    ace_v7_3_alt 使用 hp_base + hp_linear*L + hp_quad*L^2（Lv.78=14,422）
     use_s16_hp_formula: bool = True
     use_s16_exp_formula: bool = True
     use_s16_enhance_cap: bool = True
@@ -184,11 +184,11 @@ class CardinalAxiomsV73:
 def build_axioms_for_profile(
     profile: str = "s16_default",
     s16_rules_path: Optional[Path] = None,
-) -> CardinalAxiomsV73:
-    """Create axioms aligned with S16 rules or the original v7.3 Gold preset."""
-    if profile == "cardinal_v7_3_alt":
-        return CardinalAxiomsV73(
-            profile="cardinal_v7_3_alt",
+) -> AceCoreAxiomsV73:
+    """Create axioms aligned with S16 rules or the original v7.3 alt preset."""
+    if profile == "ace_v7_3_alt":
+        return AceCoreAxiomsV73(
+            profile="ace_v7_3_alt",
             currency_unit="Col",
             max_player_level=130,
             free_stat_points_enabled=True,
@@ -198,14 +198,14 @@ def build_axioms_for_profile(
             min_delay_floor_frames=8,
         )
     if profile != "s16_default":
-        raise ValueError(f"Unknown profile: {profile!r} (expected 's16_default' or 'cardinal_v7_3_alt')")
+        raise ValueError(f"Unknown profile: {profile!r} (expected 's16_default' or 'ace_v7_3_alt')")
 
     rules = load_s16_rules(s16_rules_path)
     attrs = rules["attributes"]
     atk_spd = rules["attack_speed"]
     enh = rules["enhance"]
     floor_frames = math.ceil((atk_spd["post_motion_floor_ms"] / 1000.0) * 60)
-    return CardinalAxiomsV73(
+    return AceCoreAxiomsV73(
         profile="s16_default",
         currency_unit="Col",
         max_player_level=int(attrs["level_cap"]),
@@ -407,7 +407,7 @@ UNIQUE_SKILLS_DB: Dict[str, UniqueSkillSpecV73] = {
 class DynamicAggroSwitchEngineV73:
     """尺度不變喝藥嘲諷半衰期 + 10s Switch 冷卻 + 4s 退後重整鎖（防四角輪換溜怪環）。"""
 
-    def __init__(self, ax: CardinalAxiomsV73):
+    def __init__(self, ax: AceCoreAxiomsV73):
         self.ax = ax
         self.raw_hate: Dict[str, float] = {}
         self.cloak_timer: Dict[str, float] = {}
@@ -535,7 +535,7 @@ class DynamicAggroSwitchEngineV73:
 class BossPoiseGaugeEngineV73:
     """隨參戰人數縮放的頭目動態韌性槽 (Poise) 與崩防暴露狀態機。"""
 
-    def __init__(self, ax: CardinalAxiomsV73, boss_lv: int, party_size: int):
+    def __init__(self, ax: AceCoreAxiomsV73, boss_lv: int, party_size: int):
         self.ax = ax
         self.boss_lv = boss_lv
         self.party_size = max(1, party_size)
@@ -571,7 +571,7 @@ class BossPoiseGaugeEngineV73:
 class StatusAndMortalitySystemV73:
     """四維異常積蓄、真實致死毒傷、10 秒多邊形破碎復活窗與黑鐵宮遺志碑繼承控制器。"""
 
-    def __init__(self, ax: CardinalAxiomsV73):
+    def __init__(self, ax: AceCoreAxiomsV73):
         self.ax = ax
 
     def calc_max_threshold(self, ailment_id: str, level: int, str_pt: int, agi_pt: int, proc_count: int = 0) -> int:
@@ -704,7 +704,7 @@ class StatusAndMortalitySystemV73:
 class LootAndLastAttackEngineV73:
     """馬爾可夫精確 PRD 求解器 + 全團固定 2 件稀有裝加權池 + 雙模式防碰瓷 LA 結算器。"""
 
-    def __init__(self, ax: CardinalAxiomsV73):
+    def __init__(self, ax: AceCoreAxiomsV73):
         self.ax = ax
         self._c_cache: Dict[float, float] = {}
 
@@ -859,10 +859,10 @@ class LootAndLastAttackEngineV73:
 
 
 # =====================================================================
-# 模組四：Project CARDINAL v7.3 總控管線與原生 60Hz 幀精確沙盒
+# 模組四：ACE-Core v7.3 總控管線與原生 60Hz 幀精確沙盒
 # =====================================================================
-class CardinalMasterPipelineV73:
-    def __init__(self, ax: Optional[CardinalAxiomsV73] = None):
+class AceCorePipelineV73:
+    def __init__(self, ax: Optional[AceCoreAxiomsV73] = None):
         self.ax = ax if ax is not None else build_axioms_for_profile("s16_default")
         self.status_sys = StatusAndMortalitySystemV73(self.ax)
         self.loot_sys = LootAndLastAttackEngineV73(self.ax)
@@ -1616,10 +1616,12 @@ class CardinalMasterPipelineV73:
 
 
 # =====================================================================
-# 模組五：12 維自動化數理與紅線門禁測試套件 (v7.3 Gold)
+# 模組五：12 維自動化自訂數理紅線回歸門禁套件 (v7.3)
+# 註：「0 告警」僅表示通過本方案自訂之防改壞數理紅線，不代表已驗證實戰好玩度；
+# 　　後續待實際樓層對戰實測後，再依體感回饋調整紅線閾值。
 # =====================================================================
-def run_cardinal_audit_v7_3(
-    pipeline: CardinalMasterPipelineV73,
+def run_ace_core_audit_v7_3(
+    pipeline: AceCorePipelineV73,
     zones: List[Dict],
     edges: List[Dict],
     loot_rows: List[Dict],
@@ -1774,7 +1776,7 @@ def write_csv(filepath: str, rows: List[Dict]) -> None:
         writer.writerows(rows)
 
 
-def generate_bundle(pipeline: CardinalMasterPipelineV73) -> Tuple[Dict, List[Dict], List[Dict], List[Dict], List[str]]:
+def generate_bundle(pipeline: AceCorePipelineV73) -> Tuple[Dict, List[Dict], List[Dict], List[Dict], List[str]]:
     ground_zones = [pipeline.build_zone_row(i, False) for i in range(1, 101)]
     under_zones = [pipeline.build_zone_row(b, True) for b in range(1, 11)]
     all_zones = ground_zones + under_zones
@@ -1796,11 +1798,12 @@ def generate_bundle(pipeline: CardinalMasterPipelineV73) -> Tuple[Dict, List[Dic
     pvp_rows = pipeline.build_pvp_cursor_rules()
     legacy_echo_rows = pipeline.build_legacy_and_echo_rules()
 
-    alerts = run_cardinal_audit_v7_3(pipeline, all_zones, connect_edges, loot_prd_rows)
+    alerts = run_ace_core_audit_v7_3(pipeline, all_zones, connect_edges, loot_prd_rows)
     bundle = {
         "meta": asdict(pipeline.ax),
         "integration": pipeline.build_integration_adapters(),
         "audit_alerts": alerts,
+        "audit_note": "12 項自訂防改壞數理紅線回歸檢查結果；0 告警僅表示未違反本案自訂紅線，不代表已驗證實戰好玩度，待樓層實戰測試後再行校調。",
         "zones": {z["zone_id"]: z for z in all_zones},
         "unique_skills": {u["skill_id"]: u for u in unique_rows},
         "sword_skills": {s["ss_id"]: s for s in ss_rows},
@@ -1815,9 +1818,9 @@ def generate_bundle(pipeline: CardinalMasterPipelineV73) -> Tuple[Dict, List[Dic
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Project CARDINAL v7.3 Gold Master (ACE-Core)")
-    parser.add_argument("--profile", choices=["s16_default", "cardinal_v7_3_alt"], default="s16_default", help="數值公理 Profile（預設對齊 S16）")
-    parser.add_argument("--out-dir", default="./cardinal_v7_3_gold_tables", help="配表導出目錄")
+    parser = argparse.ArgumentParser(description="ACE-Core v7.3 — 艾恩葛朗特戰鬥、Boss 與經濟數值母盤")
+    parser.add_argument("--profile", choices=["s16_default", "ace_v7_3_alt"], default="s16_default", help="數值公理 Profile（預設對齊 S16）")
+    parser.add_argument("--out-dir", default="./ace_core_v7_3_tables", help="配表導出目錄")
     parser.add_argument("--floor", type=int, default=75, help="60Hz 幀精確回放目標地上樓層 (1~100)")
     parser.add_argument("--la-mode", choices=["CANON_BEATER", "MODERN_FAIR"], default="CANON_BEATER", help="LA 尾刀歸屬結算模式")
     parser.add_argument("--death-mode", choices=["IRONMAN_LEGACY_ECHO", "ABSOLUTE_WIPE"], default="IRONMAN_LEGACY_ECHO", help="死亡模式")
@@ -1825,20 +1828,20 @@ def main() -> int:
 
     os.makedirs(args.out_dir, exist_ok=True)
     ax = build_axioms_for_profile(args.profile)
-    pipeline = CardinalMasterPipelineV73(ax)
+    pipeline = AceCorePipelineV73(ax)
     bundle, all_zones, connect_edges, loot_prd_rows, alerts = generate_bundle(pipeline)
 
-    write_csv(os.path.join(args.out_dir, "cardinal_zones_110.csv"), all_zones)
-    write_csv(os.path.join(args.out_dir, "cardinal_unique_skills_10.csv"), list(bundle["unique_skills"].values()))
-    write_csv(os.path.join(args.out_dir, "cardinal_sword_skills_35.csv"), list(bundle["sword_skills"].values()))
-    write_csv(os.path.join(args.out_dir, "cardinal_skill_connect_edges.csv"), connect_edges)
-    write_csv(os.path.join(args.out_dir, "cardinal_ailment_matrix_4.csv"), list(bundle["ailments"].values()))
-    write_csv(os.path.join(args.out_dir, "cardinal_loot_prd_tiers.csv"), loot_prd_rows)
-    write_csv(os.path.join(args.out_dir, "cardinal_forge_curve_50.csv"), bundle["forge_curve_50"])
-    write_csv(os.path.join(args.out_dir, "cardinal_pvp_cursor_rules.csv"), bundle["pvp_cursor_rules"])
-    write_csv(os.path.join(args.out_dir, "cardinal_legacy_and_echo_rules.csv"), bundle["legacy_and_echo_rules"])
+    write_csv(os.path.join(args.out_dir, "ace_core_zones_110.csv"), all_zones)
+    write_csv(os.path.join(args.out_dir, "ace_core_unique_skills_10.csv"), list(bundle["unique_skills"].values()))
+    write_csv(os.path.join(args.out_dir, "ace_core_sword_skills_35.csv"), list(bundle["sword_skills"].values()))
+    write_csv(os.path.join(args.out_dir, "ace_core_skill_connect_edges.csv"), connect_edges)
+    write_csv(os.path.join(args.out_dir, "ace_core_ailment_matrix_4.csv"), list(bundle["ailments"].values()))
+    write_csv(os.path.join(args.out_dir, "ace_core_loot_prd_tiers.csv"), loot_prd_rows)
+    write_csv(os.path.join(args.out_dir, "ace_core_forge_curve_50.csv"), bundle["forge_curve_50"])
+    write_csv(os.path.join(args.out_dir, "ace_core_pvp_cursor_rules.csv"), bundle["pvp_cursor_rules"])
+    write_csv(os.path.join(args.out_dir, "ace_core_legacy_and_echo_rules.csv"), bundle["legacy_and_echo_rules"])
 
-    with open(os.path.join(args.out_dir, "project_cardinal_v7_3_gold_bundle.json"), "w", encoding="utf-8") as jf:
+    with open(os.path.join(args.out_dir, "ace_core_v7_3_bundle.json"), "w", encoding="utf-8") as jf:
         json.dump(bundle, jf, ensure_ascii=False, indent=2)
 
     ground_zones = [z for z in all_zones if z["zone_type"] == "GROUND"]
@@ -1846,9 +1849,9 @@ def main() -> int:
     logs, loot_res = pipeline.simulate_tactical_raid_v73(target_z, la_mode=args.la_mode, death_rule_mode=args.death_mode)
 
     print("=" * 108)
-    print(f"Project CARDINAL {pipeline.ax.schema_version} [profile={pipeline.ax.profile}] -> {os.path.abspath(args.out_dir)}")
-    print(f"  9 CSVs + project_cardinal_v7_3_gold_bundle.json | 合法連攜邊數: {len(connect_edges)}")
-    print(f"  12 維數理與紅線門禁測試結果：異常告警 {len(alerts)} 條")
+    print(f"ACE-Core {pipeline.ax.schema_version} [profile={pipeline.ax.profile}] -> {os.path.abspath(args.out_dir)}")
+    print(f"  9 CSVs + ace_core_v7_3_bundle.json | 合法連攜邊數: {len(connect_edges)}")
+    print(f"  12 維自訂數理紅線回歸檢查：告警 {len(alerts)} 條（僅防改壞，實戰手感待樓層實測校調）")
     for al in alerts:
         print("  [ALERT]", al)
     print("=" * 108)

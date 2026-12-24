@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Unit & audit tests for Project CARDINAL (ACE-Core) v7.3."""
+"""Unit & self-defined redline regression tests for ACE-Core v7.3."""
 
 from __future__ import annotations
 
@@ -15,16 +15,16 @@ ROOT = ACE_DIR.parents[1]
 if str(ACE_DIR) not in sys.path:
     sys.path.insert(0, str(ACE_DIR))
 
+import ace_core_engine as ace  # noqa: E402
 import build_ace_core  # noqa: E402
 import generate_derived_tables  # noqa: E402
-import project_cardinal_v7_3_gold as ace  # noqa: E402
 
 
 class TestAceCore(unittest.TestCase):
     def test_s16_default_anchors_match_stats_rules(self) -> None:
         rules = ace.load_s16_rules()
         ax = ace.build_axioms_for_profile("s16_default")
-        pipe = ace.CardinalMasterPipelineV73(ax)
+        pipe = ace.AceCorePipelineV73(ax)
 
         self.assertEqual(ax.max_player_level, rules["attributes"]["level_cap"])
         self.assertFalse(ax.free_stat_points_enabled)
@@ -38,9 +38,9 @@ class TestAceCore(unittest.TestCase):
         self.assertEqual(ax.currency_unit, "Col")
 
     def test_s16_default_12_audit_zero_alerts(self) -> None:
-        pipe = ace.CardinalMasterPipelineV73(ace.build_axioms_for_profile("s16_default"))
+        pipe = ace.AceCorePipelineV73(ace.build_axioms_for_profile("s16_default"))
         bundle, zones, edges, loot, alerts = ace.generate_bundle(pipe)
-        self.assertEqual(alerts, [], f"Expected 0 alerts on s16_default, got: {alerts}")
+        self.assertEqual(alerts, [], f"Expected 0 self-defined redline alerts on s16_default, got: {alerts}")
         self.assertEqual(len(zones), 110)
         self.assertGreater(len(edges), 0)
         self.assertEqual(len(bundle["sword_skills"]), 35)
@@ -52,9 +52,9 @@ class TestAceCore(unittest.TestCase):
         self.assertEqual(bundle["unique_skills"]["US_03_BATTOUJUTSU"]["canon_status"], "project_expansion")
 
     def test_alt_profile_preserves_original_v73_benchmarks(self) -> None:
-        pipe = ace.CardinalMasterPipelineV73(ace.build_axioms_for_profile("cardinal_v7_3_alt"))
+        pipe = ace.AceCorePipelineV73(ace.build_axioms_for_profile("ace_v7_3_alt"))
         _, zones, _, loot, alerts = ace.generate_bundle(pipe)
-        self.assertEqual(alerts, [], f"Expected 0 alerts on cardinal_v7_3_alt, got: {alerts}")
+        self.assertEqual(alerts, [], f"Expected 0 self-defined redline alerts on ace_v7_3_alt, got: {alerts}")
         self.assertEqual(pipe.player_hp_for_build(78), 14422)
         self.assertEqual(pipe.ax.max_player_level, 130)
         self.assertTrue(pipe.ax.free_stat_points_enabled)
@@ -73,7 +73,7 @@ class TestAceCore(unittest.TestCase):
         self.assertEqual(len(zones), 110)
 
     def test_integration_adapters_present(self) -> None:
-        pipe = ace.CardinalMasterPipelineV73(ace.build_axioms_for_profile("s16_default"))
+        pipe = ace.AceCorePipelineV73(ace.build_axioms_for_profile("s16_default"))
         integ = pipe.build_integration_adapters()
         for key in ("S16_stats", "S19_shop", "S20_forge", "S26_status", "S32_feel"):
             self.assertIn(key, integ)
@@ -89,8 +89,8 @@ class TestAceCore(unittest.TestCase):
         self.assertEqual(edges[0]["effective_delay_ms"], round(edges[0]["effective_delay_f"] * 1000 / 60))
 
     def test_derived_tables_no_keyerror(self) -> None:
-        for profile in ("s16_default", "cardinal_v7_3_alt"):
-            pipe = ace.CardinalMasterPipelineV73(ace.build_axioms_for_profile(profile))
+        for profile in ("s16_default", "ace_v7_3_alt"):
+            pipe = ace.AceCorePipelineV73(ace.build_axioms_for_profile(profile))
             tables = generate_derived_tables.generate_derived_tables(pipe)
             self.assertEqual(len(tables["mobs"]), 440)
             self.assertEqual(len(tables["progression"]), 110)
@@ -99,7 +99,7 @@ class TestAceCore(unittest.TestCase):
             self.assertIn("potion_col_price", tables["progression"][0])
 
     def test_raid_simulation_runs_cleanly(self) -> None:
-        pipe = ace.CardinalMasterPipelineV73(ace.build_axioms_for_profile("s16_default"))
+        pipe = ace.AceCorePipelineV73(ace.build_axioms_for_profile("s16_default"))
         z75 = pipe.build_zone_row(75, False)
         logs, loot = pipe.simulate_tactical_raid_v73(z75, la_mode="MODERN_FAIR", death_rule_mode="IRONMAN_LEGACY_ECHO")
         self.assertGreater(len(logs), 0)
@@ -115,9 +115,11 @@ class TestAceCore(unittest.TestCase):
         parsed = json.loads(actual)
         self.assertEqual(parsed["audit_alerts"], [])
         self.assertEqual(parsed["_source"]["profile"], "s16_default")
+        self.assertEqual(parsed["_source"]["engine"], "systems/ace-core/ace_core_engine.py")
+        self.assertEqual(parsed["alt_profile_comparison"]["profile"], "ace_v7_3_alt")
 
     def test_cli_export_to_temp_dir(self) -> None:
-        pipe = ace.CardinalMasterPipelineV73(ace.build_axioms_for_profile("s16_default"))
+        pipe = ace.AceCorePipelineV73(ace.build_axioms_for_profile("s16_default"))
         bundle, zones, edges, loot, alerts = ace.generate_bundle(pipe)
         self.assertEqual(alerts, [])
         with tempfile.TemporaryDirectory() as tmp:

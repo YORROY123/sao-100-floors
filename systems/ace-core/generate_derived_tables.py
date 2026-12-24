@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Project CARDINAL v7.3 衍生配表擴展生成器（已修復 KeyError 與公式漂移）
+ACE-Core v7.3 衍生配表擴展生成器（已修復 KeyError 與公式漂移）
 
 修復事項：
   1. 改讀母盤實際欄位 `wpn_normal_max_slots`（原稿誤寫 `wpn_std_max_slots`）。
   2. 改讀母盤新增匯出的 `potion_col_price`（原稿缺少回傳欄位）。
   3. 武器白值與裸手攻擊直接呼叫 `pipe.bare_atk()` / `pipe.wpn_raw_base()`，
-     與 `project_cardinal_v7_3_gold.py` 單一公理源完全一致，消除手冊公式漂移。
+     與 `ace_core_engine.py` 單一公理源完全一致，消除手冊公式漂移。
   4. `s16_default` profile 直接對齊 `EXP_to_Next(L) = round(120 * L^1.85)` 與 `Col`。
 """
 
@@ -17,8 +17,8 @@ import argparse
 import os
 from typing import Dict, List
 
-from project_cardinal_v7_3_gold import (
-    CardinalMasterPipelineV73,
+from ace_core_engine import (
+    AceCorePipelineV73,
     build_axioms_for_profile,
     write_csv,
 )
@@ -43,7 +43,7 @@ WEAPON_ARCHETYPES = [
 
 
 def generate_derived_tables(
-    pipeline: CardinalMasterPipelineV73,
+    pipeline: AceCorePipelineV73,
     all_milestones: bool = False,
 ) -> Dict[str, List[Dict]]:
     zones = [pipeline.build_zone_row(i, False) for i in range(1, 101)] + [
@@ -149,19 +149,19 @@ def generate_derived_tables(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Project CARDINAL v7.3 衍生配表擴展生成器")
-    parser.add_argument("--profile", choices=["s16_default", "cardinal_v7_3_alt"], default="s16_default")
-    parser.add_argument("--out-dir", default="./cardinal_v73_derived_tables")
+    parser = argparse.ArgumentParser(description="ACE-Core v7.3 衍生配表擴展生成器")
+    parser.add_argument("--profile", choices=["s16_default", "ace_v7_3_alt"], default="s16_default")
+    parser.add_argument("--out-dir", default="./ace_core_v7_3_derived_tables")
     parser.add_argument("--all-floors", action="store_true", help="為全部 110 區產生武器目錄（預設僅里程碑層）")
     args = parser.parse_args()
 
     os.makedirs(args.out_dir, exist_ok=True)
-    pipeline = CardinalMasterPipelineV73(build_axioms_for_profile(args.profile))
+    pipeline = AceCorePipelineV73(build_axioms_for_profile(args.profile))
     tables = generate_derived_tables(pipeline, all_milestones=args.all_floors)
 
-    write_csv(os.path.join(args.out_dir, "cardinal_derived_weapons.csv"), tables["weapons"])
-    write_csv(os.path.join(args.out_dir, "cardinal_derived_mobs_440.csv"), tables["mobs"])
-    write_csv(os.path.join(args.out_dir, "cardinal_derived_progression.csv"), tables["progression"])
+    write_csv(os.path.join(args.out_dir, "ace_core_derived_weapons.csv"), tables["weapons"])
+    write_csv(os.path.join(args.out_dir, "ace_core_derived_mobs_440.csv"), tables["mobs"])
+    write_csv(os.path.join(args.out_dir, "ace_core_derived_progression.csv"), tables["progression"])
     print(
         f"衍生配表導出完畢 [profile={args.profile}]："
         f"武器 {len(tables['weapons'])} 行、小怪 {len(tables['mobs'])} 行、防具與成長 {len(tables['progression'])} 行"

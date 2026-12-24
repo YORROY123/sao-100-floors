@@ -7,7 +7,7 @@ human_curator: "@waterdolphinkiller"
 
 # ACE-Core 衍生數值推導手冊
 
-> 所有衍生子表均透過 `generate_derived_tables.py` 直接呼叫母盤 `CardinalMasterPipelineV73` 的公理方法計算，不再手抄係數，避免前後漂移。
+> 所有衍生子表均透過 `generate_derived_tables.py` 直接呼叫母盤 `AceCorePipelineV73` 的公理方法計算，不再手抄係數，避免前後漂移。
 
 ## 一、母盤核心錨點公式
 
@@ -50,4 +50,4 @@ human_curator: "@waterdolphinkiller"
 - **全身防具護甲拆分**（無盾流派）：胸甲／大衣 `42%`、護腿／戰裙 `28%`、護手＋戰靴 `18%`、披風／飾品 `12%`。
 - **重衛塔盾**：`Armor_tower_shield(L) = Armor(L, 0.62) − Armor(L, 0.48)`。
 - **藥水防低級濫用與防高級越級**：`Heal_potion(L_item, HP_max) = min(0.48 × HP_max, round(0.45 × HP_striker(L_item)))`（5s 緩回；水晶 0F 瞬發 85% HP，價格為同層藥水 `18×`）。
-- **經驗曲線**：`s16_default` 直接沿用 `CORE_MECHANICS_SPEC.md` `EXP_to_Next(L) = round(120 × L^1.85)`；`cardinal_v7_3_alt` 採用 `round(EXP_mob(L) × (65 + 1.35L))`（其中 `EXP_mob(L) = round(25 + 8L + 0.6L²)`）。
+- **經驗曲線**：`s16_default` 直接沿用 `CORE_MECHANICS_SPEC.md` `EXP_to_Next(L) = round(120 × L^1.85)`；`ace_v7_3_alt` 採用 `round(EXP_mob(L) × (65 + 1.35L))`（其中 `EXP_mob(L) = round(25 + 8L + 0.6L²)`）。

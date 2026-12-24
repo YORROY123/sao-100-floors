@@ -7,11 +7,11 @@ human_curator: "@waterdolphinkiller"
 
 # ACE-Core 全量數值統計字典與實戰指南
 
-> 來源：`project_cardinal_v7_3_gold.py`（`7.3.0-aincrad-gold-master`）。預設 `--profile s16_default` 唯讀引用 S16（`docs/shared/stats/stats-rules.json`），所有貨幣統一標記為 **`Col`**。
+> 來源：`ace_core_engine.py`（`7.3.0-aincrad-gold-master`）。預設 `--profile s16_default` 唯讀引用 S16（`docs/shared/stats/stats-rules.json`），所有貨幣統一標記為 **`Col`**。
 
 ## 一、導出的 9 張工程 CSV（UTF-8-SIG，Excel 直開不亂碼）
 
-### 1. `cardinal_zones_110.csv`（110 行：地上 `1F–100F` + 擴寫地下 `B1–B10`）
+### 1. `ace_core_zones_110.csv`（110 行：地上 `1F–100F` + 擴寫地下 `B1–B10`）
 
 | 分類 | 核心欄位 | 說明 |
 | :--- | :--- | :--- |
@@ -29,29 +29,29 @@ human_curator: "@waterdolphinkiller"
 
 | 檔名 | 行數 | 內容 |
 | :--- | :---: | :--- |
-| `cardinal_sword_skills_35.csv` | 35 | 七大流派權威毫秒欄位 `startup_ms` / `active_ms` / `base_delay_ms`（對齊 `#494`）與 60Hz 換算 `*_f`、架勢、段數、倍率、破韌、耐久、破甲、仇恨與異常負荷（`recast_cd_sec` 為可選節流欄位） |
-| `cardinal_skill_connect_edges.csv` | 動態 | 合法連攜有向邊表：同武架勢 `40%`、二刀／下盤體術橋接 `65%`（體術限 `LOW/LEFT/RIGHT`；`bridge_internal_cd_sec` 為可選節流開關）、`C_BURST`／`≥70F` 禁取消；同時輸出權威 `just_frame_window_ms`／`effective_delay_ms`（`s16_default` 鉗制於 `400 ms`／`24F`）與 `*_f` 換算 |
-| `cardinal_unique_skills_10.csv` | 10 | 原初冠位 `Cap=1`（`canon`：二刀流／神聖劍；其餘 8 項標 `project_expansion`）＋ 個人高難試煉【劍技殘響 88%】 |
-| `cardinal_forge_curve_50.csv` | 50 | `1–50` 階成功率（`99%` → 保底 `42%`）、無觸媒裸砸碎劍率、`≥30` 階觸媒 `2.2×`、神聖礦石修槽標記 |
-| `cardinal_ailment_matrix_4.csv` | 4 | 麻痺（`s16_status_id: paralysis`）、眩暈（`fear_stun`）、猛毒（`poison`）、出血（`bleed`）抗性與衰減 |
-| `cardinal_loot_prd_tiers.csv` | 5 | 32 輪二分反演馬爾可夫 PRD 常數 $C$ 與硬保底上限（例：12% `C=0.020983` / 48 次；5% `C=0.003802` / 264 次） |
-| `cardinal_pvp_cursor_rules.csv` | 4 | 綠／封弊灰（`project_expansion`）／橙／紅名游標規則 |
-| `cardinal_legacy_and_echo_rules.csv` | 3 | 原初冠位 7 天失活流轉、劍技殘響 88%、黑鐵宮生命碑遺物繼承（均標 `project_expansion`） |
+| `ace_core_sword_skills_35.csv` | 35 | 七大流派權威毫秒欄位 `startup_ms` / `active_ms` / `base_delay_ms`（對齊 `#494`）與 60Hz 換算 `*_f`、架勢、段數、倍率、破韌、耐久、破甲、仇恨與異常負荷（`recast_cd_sec` 為可選節流欄位） |
+| `ace_core_skill_connect_edges.csv` | 動態 | 合法連攜有向邊表：同武架勢 `40%`、二刀／下盤體術橋接 `65%`（體術限 `LOW/LEFT/RIGHT`；`bridge_internal_cd_sec` 為可選節流開關）、`C_BURST`／`≥70F` 禁取消；同時輸出權威 `just_frame_window_ms`／`effective_delay_ms`（`s16_default` 鉗制於 `400 ms`／`24F`）與 `*_f` 換算 |
+| `ace_core_unique_skills_10.csv` | 10 | 原初冠位 `Cap=1`（`canon`：二刀流／神聖劍；其餘 8 項標 `project_expansion`）＋ 個人高難試煉【劍技殘響 88%】 |
+| `ace_core_forge_curve_50.csv` | 50 | `1–50` 階成功率（`99%` → 保底 `42%`）、無觸媒裸砸碎劍率、`≥30` 階觸媒 `2.2×`、神聖礦石修槽標記 |
+| `ace_core_ailment_matrix_4.csv` | 4 | 麻痺（`s16_status_id: paralysis`）、眩暈（`fear_stun`）、猛毒（`poison`）、出血（`bleed`）抗性與衰減 |
+| `ace_core_loot_prd_tiers.csv` | 5 | 32 輪二分反演馬爾可夫 PRD 常數 $C$ 與硬保底上限（例：12% `C=0.020983` / 48 次；5% `C=0.003802` / 264 次） |
+| `ace_core_pvp_cursor_rules.csv` | 4 | 綠／封弊灰（`project_expansion`）／橙／紅名游標規則 |
+| `ace_core_legacy_and_echo_rules.csv` | 3 | 原初冠位 7 天失活流轉、劍技殘響 88%、黑鐵宮生命碑遺物繼承（均標 `project_expansion`） |
 
 ## 二、JSON 引擎總包：`docs/shared/ace-core/ace-core-bundle.json`
 
 頂層鍵：
 - `_source`：引擎與 `stats-rules.json` SHA-256 雜湊、目前 `profile`
-- `meta`：完整 `CardinalAxiomsV73` 公理物件
+- `meta`：完整 `AceCoreAxiomsV73` 公理物件
 - `integration`：`S16_stats`、`S19_shop`、`S20_forge`、`S26_status`、`S32_feel` 直接對接負載
-- `audit_alerts`：12 維自動化門禁告警（正常必須為空陣列 `[]`）
+- `audit_alerts` / `audit_note`：12 維自動化**自訂防改壞數理紅線**回歸檢查結果（空陣列 `[]` 僅表示通過本案自訂紅線，不代表已驗證實戰好玩度，待樓層實測後回調紅線）
 - `zones` / `unique_skills` / `sword_skills` / `skill_connect_edges` / `ailments` / `loot_prd` / `forge_curve_50` / `pvp_cursor_rules` / `legacy_and_echo_rules`
-- `alt_profile_comparison`：`cardinal_v7_3_alt` 的對照快照，僅供 RFC-0012 討論
+- `alt_profile_comparison`：`ace_v7_3_alt` 的對照快照，僅供 RFC-0012 討論
 
 ## 三、五大用法速查
 
-1. **CLI 一鍵導表與回放**：`python3 systems/ace-core/project_cardinal_v7_3_gold.py --profile s16_default --floor 75`
-2. **Python SDK**：`from project_cardinal_v7_3_gold import CardinalMasterPipelineV73, build_axioms_for_profile`
-3. **安全調參 + 12 維門禁**：以 `CardinalAxiomsV73(...)` 建立變體後重跑 `run_cardinal_audit_v7_3()`
+1. **CLI 一鍵導表與回放**：`python3 systems/ace-core/ace_core_engine.py --profile s16_default --floor 75`
+2. **Python SDK**：`from ace_core_engine import AceCorePipelineV73, build_axioms_for_profile`
+3. **安全調參 + 12 維自訂紅線門禁**：以 `AceCoreAxiomsV73(...)` 建立變體後重跑 `run_ace_core_audit_v7_3()`
 4. **Excel 審查**：對 `dmg_mult_slash/pierce/blunt` 上色階、對 `rapier_parries_to_break_enrage` 定 UI 碎劍預警
 5. **引擎與共用模組對接**：前端直接 `fetch('../../shared/ace-core/ace-core-bundle.json')` 餵給 `S19`／`S20`／`S26`／`S32`／`S36`

@@ -19,15 +19,15 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-ENGINE_FILE = HERE / "project_cardinal_v7_3_gold.py"
+ENGINE_FILE = HERE / "ace_core_engine.py"
 S16_RULES_FILE = ROOT / "docs" / "shared" / "stats" / "stats-rules.json"
 OUT_FILE = ROOT / "docs" / "shared" / "ace-core" / "ace-core-bundle.json"
 
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
-from project_cardinal_v7_3_gold import (  # noqa: E402
-    CardinalMasterPipelineV73,
+from ace_core_engine import (  # noqa: E402
+    AceCorePipelineV73,
     build_axioms_for_profile,
     generate_bundle,
 )
@@ -39,27 +39,27 @@ def sha256_lf(path: Path) -> str:
 
 
 def render_bundle_text() -> str:
-    pipe_default = CardinalMasterPipelineV73(build_axioms_for_profile("s16_default", S16_RULES_FILE))
+    pipe_default = AceCorePipelineV73(build_axioms_for_profile("s16_default", S16_RULES_FILE))
     bundle, _, _, _, alerts = generate_bundle(pipe_default)
     if alerts:
-        raise RuntimeError(f"ACE-Core s16_default audit failed with {len(alerts)} alerts: {alerts}")
+        raise RuntimeError(f"ACE-Core s16_default self-defined redline audit failed with {len(alerts)} alerts: {alerts}")
 
-    # Compact comparison snapshot for RFC discussion (cardinal_v7_3_alt)
-    pipe_alt = CardinalMasterPipelineV73(build_axioms_for_profile("cardinal_v7_3_alt"))
+    # Compact comparison snapshot for RFC discussion (ace_v7_3_alt)
+    pipe_alt = AceCorePipelineV73(build_axioms_for_profile("ace_v7_3_alt"))
     alt_z75 = pipe_alt.build_zone_row(75, False)
     payload = {
         "_source": {
             "generated_by": "systems/ace-core/build_ace_core.py",
-            "engine": "systems/ace-core/project_cardinal_v7_3_gold.py",
+            "engine": "systems/ace-core/ace_core_engine.py",
             "engine_sha256": sha256_lf(ENGINE_FILE),
             "s16_rules": "docs/shared/stats/stats-rules.json",
             "s16_rules_sha256": sha256_lf(S16_RULES_FILE),
             "profile": "s16_default",
-            "note": "Generated file. Edit systems/ace-core/project_cardinal_v7_3_gold.py, then run: python systems/ace-core/build_ace_core.py",
+            "note": "Generated file. Edit systems/ace-core/ace_core_engine.py, then run: python systems/ace-core/build_ace_core.py",
         },
         **bundle,
         "alt_profile_comparison": {
-            "profile": "cardinal_v7_3_alt",
+            "profile": "ace_v7_3_alt",
             "status": "rfc_discussion_only",
             "max_player_level": pipe_alt.ax.max_player_level,
             "free_stat_points_enabled": pipe_alt.ax.free_stat_points_enabled,
@@ -93,7 +93,7 @@ def main() -> int:
         if actual != expected:
             print(f"OUT OF DATE: {OUT_FILE.relative_to(ROOT).as_posix()} (run python systems/ace-core/build_ace_core.py)")
             return 1
-        print(f"OK: {OUT_FILE.relative_to(ROOT).as_posix()} is up to date (0 audit alerts).")
+        print(f"OK: {OUT_FILE.relative_to(ROOT).as_posix()} is up to date (0 self-defined redline alerts).")
         return 0
 
     OUT_FILE.parent.mkdir(parents=True, exist_ok=True)
