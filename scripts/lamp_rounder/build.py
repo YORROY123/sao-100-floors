@@ -327,6 +327,22 @@ def walk(t, T=1.0):
     return q
 
 
+def arm_swing(q, s, shoulder, elbow, out=.16, across=.0):
+    """Hand and elbow of an arm that swings from the shoulder with a bent elbow. shoulder: angle of the upper arm, > 0 behind the
+    body; elbow: how far it is bent; out: the upper arm away from the body; across: the forearm towards the middle.
+    Returns wrist, direction of the forearm, and the way the elbow points, as `solve` wants it."""
+    x = 1 if s == 'L' else -1
+    ch, C = solve(q, False)[0]['Chest']
+    lean = Matrix.Rotation(q['ch'][1], 3, 'Z')                    # the arms swing upright, however far the chest leans
+    sh = ch + C @ (HEAD['Arm.' + s] - HEAD['Chest'])
+    up = lean @ V((x * out, math.sin(shoulder), -math.cos(shoulder))).normalized()
+    a = shoulder - elbow
+    fore = lean @ V((-x * across, math.sin(a), -math.cos(a))).normalized()
+    el = sh + up * (HEAD['Forearm.' + s] - HEAD['Arm.' + s]).length
+    hand = el + fore * (HEAD['Hand.' + s] - HEAD['Forearm.' + s]).length
+    return hand, fore, C.transposed() @ (el - (sh + hand) / 2)
+
+
 def run(t, T=.66):
     a = 2 * math.pi * t / T
     f = gait(T, .36, .78, .24, .10, .85, 0)
@@ -337,8 +353,11 @@ def run(t, T=.66):
     q.update(fL=(-.055, yl + .06, zl), fLr=(pl, 0, 0), fR=(.055, yr + .06, zr), fRr=(pr, 0, 0),
              pel=(.012 * s, 0, -.09 - .035 * math.cos(2 * a - 2.0)),
              pr=(.15, -.16 * c, -.04 * s), ch=(.25, .16 * c, .02 * s), hd=(.06, .02 * c, 0),
-             sp=(-.33, -.12 - .07 * c, 1.0 + .02 * math.cos(2 * a - 2.4)), sd=(.10, -.93, .42), ref=(0, -.4, -1), gR=(-.05,),
-             lh=(.25 - .05 * c, -.20 + .19 * c, 1.03 + .09 * c), curl=(1.3,), lp=(.2, 1, -.45))
+             sp=(-.33, -.12 - .07 * c, 1.0 + .02 * math.cos(2 * a - 2.4)), sd=(.10, -.93, .42), ref=(0, -.4, -1), gR=(-.05,), curl=(1.75,))
+    # elbow behind and hand at the hip, then elbow at the ribs and hand before the chest
+    k = .5 + .5 * math.cos(a - .15)
+    lh, _, lp = arm_swing(q, 'L', -.42 + 1.30 * k, 1.75 + .27 * k, out=.22 + .20 * k, across=.42 * (1 - k) ** 1.5 - .20 * k)
+    q.update(lh=tuple(lh), lp=tuple(lp))
     return q
 
 
