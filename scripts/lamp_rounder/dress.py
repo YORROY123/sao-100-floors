@@ -46,9 +46,10 @@ def name(bone):
     return NAMES.get(head, head) + dot + side
 
 
-BUILD = dict(all=(1.08, 1.08, 1.08), hips=(1.06, 1.08, 1.08), spine=(1.12, 1.14, 1.08), chest=(1.12, 1.08, 1.08), upperChest=(1.14, 1.08, 1.08),
+LEG, TRUNK = 1.130, .996   # what the legs gain the trunk gives, so the head stays where the face is built
+BUILD = dict(all=(1.08, 1.08, 1.08), hips=(1.13, 1.08, TRUNK), spine=(.97, 1.00, TRUNK), chest=(1.05, 1.05, TRUNK), upperChest=(1.14, 1.06, TRUNK),
              neck=(1, 1, 1.08), head=(1, 1, 1), leftShoulder=(1.14, 1.08, 1.08), leftUpperArm=(1.20, 1.16, 1.16), leftLowerArm=(1.16, 1.16, 1.16),
-             leftHand=(1.12, 1.16, 1.20), leftUpperLeg=(1.12, 1.12, 1.08), leftLowerLeg=(1.10, 1.10, 1.08))
+             leftHand=(1.12, 1.16, 1.20), leftUpperLeg=(1.12, 1.12, LEG), leftLowerLeg=(1.10, 1.10, LEG))
 POSE = dict(leftUpperArm=(0, 56, 0), leftLowerArm=(-10, 0, 0), leftHand=(0, 0, 0), leftUpperLeg=(0, -3, 0), leftLowerLeg=(0, 1, 0),
             leftThumbProximal=(0, 20, 26), leftThumbIntermediate=(0, 14, 14))
 
@@ -130,7 +131,7 @@ def dress(f):
     trousers(f, 'CDBD98', .262, .80)
     pale, under = f.rects[-1]['paint'], shadow(rgb(COAT), .8)
     f.rects[-1]['paint'] = lambda s: mix(pale(s), under, ease(.665, .675, s.p[:, 2]))   # below the skirt it is always dark
-    vest = waistcoat(f, COAT, deep=.09, hem=.085, button='C9A45C', count=4, bound=COAT, room=1.1)
+    vest = waistcoat(f, COAT, deep=.09, hem=.085, button='C9A45C', count=4, bound=COAT, room=.85)
     z = vest[0][:, 2].min() + .030
     first = len(f.parts)
     long_sleeves(f, COAT, CAPE, solid(vest), start=.40, room=(.009, .014, .018, .021, .017))
@@ -167,12 +168,29 @@ def dress(f):
     at = len(f.parts)
     thick = [(p + kit.normals(p, np.asarray(q)) * .011, q) for p, q in (vest, *sleeves)]   # room for the cape over the seams
     shawl(f, [*thick, (b.p, b.faces[b.labels == 'body'])], CAPE, TRIM, tied=False)
+    shorten(f, at, (.66, .06, .12), '4E1F17')
     cape = [(p['p'], p['faces']) for p in f.parts[at:at + 1]]
     strap(f, solid(vest, long, (b.p, trunk[1])), long[0], sway)
     satchel(f, solid(vest, long), long[0], sway)
     wrap(f, TEAL)
     scarf(f, [vest, *cape], TEAL, 'D9C58F', thick=.029, tail=.21)
     return z
+
+
+def shorten(f, at, reach, lining):
+    """The kit's shawl reaches the ribs and hides the figure. This keeps a share of it: in front, more at the sides, more behind."""
+    part = f.parts[at]
+    g, w = part['p'].reshape(10, 44, 3), part['w'].reshape(10, 44, -1)
+    a = np.linspace(0, 2 * np.pi, 44, endpoint=False)
+    keep = reach[0] + reach[1] * np.sin(a) ** 2 + reach[2] * ((1 - np.cos(a)) / 2) ** 3
+    row = np.linspace(0, 1, 10)[:, None] * keep * 9
+    i = np.minimum(row.astype(int), 8)
+    k, j = (row - i)[..., None], np.arange(44)
+    part['p'], part['w'] = ((m[i, j] * (1 - k) + m[i + 1, j] * k).reshape(440, -1) for m in (g, w))
+    part['q'], part['n'] = part['p'], kit.normals(part['p'], part['faces'])
+    del f.parts[at + 1]                                            # its inner hem no longer fits
+    inner = part['p'].reshape(10, 44, 3)[-5:] - part['n'].reshape(10, 44, 3)[-5:] * np.linspace(.006, .003, 5)[:, None, None]
+    f.grid(inner, f.rect(60, 24, cloth(lining)), part['w'][-220:], closed=True)
 
 
 def wrap(f, color):
