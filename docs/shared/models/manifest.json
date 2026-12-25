@@ -5,7 +5,7 @@
   "optimization_pipeline": "gltf-transform (1024px WebP PBR BaseColor+Normal+MetallicRoughness + MeshoptSimplifier + EXT_meshopt_compression)",
   "summary": {
     "model_count": 49,
-    "total_glb_mb": 90.02,
+    "total_glb_mb": 90.45,
     "total_preview_webp_mb": 4.25,
     "all_models_include_full_pbr_color_textures": false
   },
@@ -343,11 +343,11 @@
       "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/npcs/npc_lamp_rounder_weinan.glb",
       "preview_path": "docs/shared/models/previews/npc_lamp_rounder_weinan.webp",
       "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/npc_lamp_rounder_weinan.webp",
-      "size_kb": 1033,
-      "triangles": 18176,
+      "size_kb": 1459,
+      "triangles": 25313,
       "target_height_m": 1.79,
       "art_style": "stylized-lowpoly",
-      "joints": 26,
+      "joints": 28,
       "animations": [
         "Greet",
         "Idle",
@@ -361,9 +361,9 @@
         "Walk"
       ],
       "pbr_maps": [],
-      "texture_format": "none",
+      "texture_format": "1024px WebP",
       "compression": "none",
-      "colors_description": "磚橘短大衣、青色圍巾、深藍寬簷帽、米白長褲、深棕長靴、黃銅掛鉤提燈長桿",
+      "colors_description": "磚橘短大衣與暗紅披肩、青色圍巾、深藍寬簷帽、米白長褲、深棕長靴、黃銅掛鉤提燈長桿",
       "dominant_palette_hex": [
         "#A8492B",
         "#1F6F73",
@@ -374,7 +374,7 @@
         "001-100"
       ],
       "license": "CC BY-SA 4.0",
-      "notes": "原創角色，AI 協作，human_reviewed: false。臉與耳朵改自 scripts/data 的 CC0 底模，其餘模型與動作由 scripts/lamp_rounder/build.py 以 Blender 5.1 生成。原地動作：Walk 對應 1.065 m/s，Run 對應 3.283 m/s。事件秒數：LightLamp 點燃 1.35；PoleThrust 命中 0.45、收招 0.66；PoleSweep 命中 0.56、收招 0.90。長桿與提燈各有骨頭 Staff、Lantern，含在模型內。"
+      "notes": "原創角色，AI 協作，human_reviewed: false。臉、耳朵與身體改自 scripts/data 的 CC0 底模，衣服與手繪貼圖沿用第 24 層鎮民的製衣工具，其餘模型與全部動作由 scripts/lamp_rounder/build.py 以 Blender 5.1 生成。原地動作：Walk 對應 1.065 m/s，Run 對應 3.283 m/s。事件秒數：LightLamp 點燃 1.35；PoleThrust 命中 0.45、收招 0.66；PoleSweep 命中 0.56、收招 0.90。長桿與提燈各有骨頭 Staff、Lantern，含在模型內。"
     },
     {
       "id": "monster_frenzied_boar",

@@ -17,6 +17,9 @@ import numpy as np
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import dress  # noqa: E402
+
 FPS = 30
 V = Vector
 FWD = V((0, -1, 0))
@@ -39,7 +42,8 @@ for s, x in (('L', 1), ('R', -1)):
         f'Arm.{s}': (f'Clavicle.{s}', (x * .165, 0, 1.385), (x * .32, .02, 1.165)),
         f'Forearm.{s}': (f'Arm.{s}', (x * .32, .02, 1.165), (x * .455, 0, .965)),
         f'Hand.{s}': (f'Forearm.{s}', (x * .455, 0, .965), (x * .505, 0, .89)),
-        f'Fingers.{s}': (f'Hand.{s}', (x * .505, 0, .89), (x * .545, 0, .83)),
+        f'Fingers.{s}': (f'Hand.{s}', (x * .505, 0, .89), (x * .535, 0, .845)),
+        f'Tips.{s}': (f'Fingers.{s}', (x * .535, 0, .845), (x * .56, 0, .81)),
         f'Thigh.{s}': ('Pelvis', (x * .09, 0, .92), (x * .1, -.02, .5)),
         f'Calf.{s}': (f'Thigh.{s}', (x * .1, -.02, .5), (x * .1, .01, .09)),
         f'Foot.{s}': (f'Calf.{s}', (x * .1, .01, .09), (x * .1, -.12, .025)),
@@ -47,6 +51,19 @@ for s, x in (('L', 1), ('R', -1)):
     })
 HEAD = {n: V(b[1]) for n, b in BONES.items()}
 TAIL = {n: V(b[2]) for n, b in BONES.items()}
+
+
+def fit(at):
+    """Moves the skeleton into the joints of the dressed body."""
+    for n, (p, h, t) in list(BONES.items()):
+        if n in at:
+            HEAD[n] = at[n]
+    ends = dict(Pelvis='Spine', Spine='Chest', Chest='Neck', Neck='Head', Clavicle='Arm', Arm='Forearm', Forearm='Hand', Hand='Fingers', Fingers='Tips',
+                Thigh='Calf', Calf='Foot', Foot='Toe')
+    for n, (p, h, t) in list(BONES.items()):
+        k, dot, s = n.partition('.')
+        TAIL[n] = HEAD[ends[k] + dot + s] if k in ends else HEAD[n] + V(t) - V(h)
+        BONES[n] = (p, tuple(HEAD[n]), tuple(TAIL[n]))
 
 
 # ---------- pose solving ----------
@@ -79,6 +96,8 @@ def two_bone(root, target, pole, a, b):
     along = (a * a - b * b + n * n) / (2 * n)
     return root + d * along + up * math.sqrt(max(a * a - along * along, 0)), root + d * n, side
 
+
+SOLE = [-.119, .050]   # ball and heel of the boot, measured from the ankle; set by make_scene
 
 DEFAULT = dict(
     pel=(0, 0, -.015), pr=(0, 0, 0), ch=(0, 0, 0), hd=(0, 0, 0),
@@ -193,7 +212,8 @@ def solve(q, limbs=True):
         curl = 1.75 * on + q['curl'][0] * (1 - on)
         axis = m @ (HEAD[fing] - HEAD[hand]).normalized().cross(
             (HEAD[fing] - HEAD[hand]).cross(FWD).normalized() * x)
-        child(fing, Matrix.Rotation(curl, 3, axis) @ m)
+        child(fing, Matrix.Rotation(curl * .62, 3, axis) @ m)
+        child(f'Tips.{s}', Matrix.Rotation(curl * 1.45, 3, axis) @ m)
 
     for s, x in (('L', 1), ('R', -1)):
         th, ca, fo, to = (f'{n}.{s}' for n in ('Thigh', 'Calf', 'Foot', 'Toe'))
@@ -202,7 +222,7 @@ def solve(q, limbs=True):
         ankle0 = HEAD[fo]
         ground = V((ankle0.x, ankle0.y, 0))
         # tiptoe turns about the ball, a heel strike about the heel
-        pivot = V((0, -.13, 0)) if p > 0 else V((0, .066, 0))
+        pivot = V((0, SOLE[p <= 0], HEAD[to].z if p > 0 else 0))
         ankle = ground + V(q[f'f{s}']) + flat @ pivot + F @ (V((0, 0, ankle0.z)) - pivot)
         hip = child(th, P)
         a, b = (HEAD[ca] - HEAD[th]).length, (HEAD[fo] - HEAD[ca]).length
@@ -330,7 +350,7 @@ GUARD = dict(pel=(.0, .03, -.085), pr=(.03, -.45, 0), ch=(.07, -.55, 0), hd=(.04
 HOOKUP = dict(pel=(0, -.06, .035), pr=(-.04, .05, 0), ch=(-.13, .10, 0), hd=(-.42, .02, 0),
               sp=(-.10, -.30, 1.30), sd=(.03, -.30, 1), gR=-.35, gL=-.72, lw=1,
               fL=(.02, -.10, 0), fLr=(.42, .1, 0), fR=(-.02, .06, 0), fRr=(.5, -.2, 0))
-KNEEL = dict(pel=(0, .03, -.455), pr=(.10, .05, 0), ch=(.38, .12, 0), hd=(.50, .10, 0),
+KNEEL = dict(pel=(0, .03, -.505), pr=(.10, .05, 0), ch=(.38, .12, 0), hd=(.50, .10, 0),
              sp=(-.36, -.22, 1.015), sd=(-.03, -.02, 1), gR=0, lh=(.12, -.43, .62), curl=1.1,
              fL=(.03, -.30, 0), fLr=(0, .1, 0), fR=(-.03, .47, 0), fRr=(1.25, -.05, 0))
 
@@ -510,6 +530,10 @@ class Body:
             k = max(math.sin(t), .02)
             rings.append((V(c) + V((0, 0, -math.cos(t) * r.z)), (r.x * k, 0, 0), (0, r.y * k, 0), w))
         self.loft(rings, mat)
+
+
+class Props(dress.Painted, Body):
+    """The same shapes, on the painted picture of the clothes."""
 
 
 MATS = {
@@ -844,99 +868,41 @@ def face(b, h):
         hr.lock([(t0, -10, 6, 4), (t0, -34, lift, 5.5), (t1, f, lift + 2, 0)], 'hair', rows=5)
 
 
-def build_body():
+def build_body(d):
+    """Head, hair and glass here; `d` takes what is painted."""
     b = Body()
-    b.stack([(.90, .150, .110, 0), (.98, .142, .105, 0), (1.06, .134, .098, 0), (1.14, .140, .100, 0), (1.22, .155, .108, 0),
-             (1.30, .165, .110, 0), (1.36, .160, .100, 0), (1.41, .115, .080, 0), (1.44, .062, .058, 0)], 'coat', torso_w)
-    b.stack([(1.0, .146, .109, 0), (.93, .162, .122, 0), (.84, .185, .145, 0), (.74, .207, .168, .004), (.64, .226, .187, .008),
-             (.635, .218, .180, .008), (.74, .196, .157, .004), (.90, .150, .110, 0)], 'coat', skirt_w, cap=False)
-    b.stack([(.985, .152, .115, 0), (1.0, .156, .119, 0), (1.03, .154, .117, 0), (1.045, .148, .111, 0)], 'boot', torso_w)
-    b.ball((0, -.118, 1.015), (.026, .010, .022), {'Pelvis': .5, 'Spine': .5}, 'brass')
-    for z in (1.12, 1.20, 1.28):
-        y = {1.12: -.100, 1.20: -.107, 1.28: -.110}[z]
-        b.ball((.045, y, z), (.012, .007, .012), torso_w(V((0, 0, z))), 'brass', 6)
-    # scarf: two uneven wraps and a tail over the left shoulder
-    sc = {'Chest': .6, 'Neck': .4}
-    b.stack([(1.395, .085, .080, -.006), (1.405, .108, .098, -.010), (1.43, .112, .102, -.010), (1.452, .092, .086, -.006), (1.455, .06, .06, 0)], 'scarf', sc)
-    b.stack([(1.44, .080, .075, 0), (1.452, .097, .089, -.002), (1.470, .094, .086, 0), (1.484, .070, .066, .004)], 'scarf', {'Chest': .2, 'Neck': .8})
-    b.tube([(.06, .07, 1.43), (.085, .115, 1.39), (.09, .128, 1.28), (.095, .130, 1.16), (.098, .132, 1.10)], [.035, .042, .046, .052, .05],
-           [{'Chest': 1}, {'Chest': 1}, {'Chest': 1}, {'Chest': .6, 'Spine': .4}, {'Chest': .4, 'Spine': .6}], 'scarf', .3)
     # head
     h = {'Head': 1}
     b.tube([(0, 0, 1.44), (0, .000, 1.53), (0, .014, 1.585)], [.045, .044, .046], [{'Neck': 1}, {'Neck': .2, 'Head': .8}, {'Neck': .2, 'Head': .8}], 'skin')
     face(b, h)
     # hat: shallow crown, broad brim dipping front and back
-    b.stack([(1.672, .100, .112, .004), (1.668, .205, .222, .006), (1.676, .212, .230, .006), (1.692, .150, .165, .004), (1.700, .101, .113, .004),
+    d.stack([(1.672, .100, .112, .004), (1.668, .205, .222, .006), (1.676, .212, .230, .006), (1.692, .150, .165, .004), (1.700, .101, .113, .004),
              (1.760, .092, .103, .006), (1.785, .070, .080, .010), (1.792, .02, .024, .012)], 'hat', h)
-    b.stack([(1.698, .104, .116, .004), (1.705, .106, .118, .004), (1.722, .103, .114, .005), (1.728, .097, .108, .005)], 'scarf', h)
-    b.ball((.104, -.02, 1.713), (.007, .016, .016), h, 'brass')
-
-    for s, x in (('L', 1), ('R', -1)):
-        cl, ar, fo, ha, fi = (f'{n}.{s}' for n in ('Clavicle', 'Arm', 'Forearm', 'Hand', 'Fingers'))
-        S, E, W, K, T = HEAD[ar], HEAD[fo], HEAD[ha], HEAD[fi], TAIL[fi]
-        I = V((x * .085, 0, 1.365))
-        b.tube([I, I.lerp(S, .6), S.lerp(E, .08), S.lerp(E, .3), S.lerp(E, .7), S.lerp(E, .9), E, E.lerp(W, .1), E.lerp(W, .35), E.lerp(W, .72), E.lerp(W, .9), E.lerp(W, .93)],
-               [.060, .068, .066, .058, .052, .051, .051, .051, .050, .049, .055, .035],
-               [{'Chest': .8, cl: .2}, {'Chest': .35, cl: .4, ar: .25}, {cl: .25, ar: .75}, {ar: 1}, {ar: 1}, {ar: .75, fo: .25}, {ar: .5, fo: .5},
-                {ar: .25, fo: .75}, {fo: 1}, {fo: 1}, {fo: 1}, {fo: 1}], 'coat')
-        b.tube([E.lerp(W, .80), E.lerp(W, .83), E.lerp(W, .92), E.lerp(W, .95)], [.050, .0585, .0585, .048], [{fo: 1}] * 4, 'lining')
-        b.tube([E.lerp(W, .85), W, W.lerp(K, .4), W.lerp(K, .9), K.lerp(T, .15)], [.028, .029, .036, .037, .030],
-               [{fo: 1}, {fo: .5, ha: .5}, {ha: 1}, {ha: 1}, {ha: .5, fi: .5}], 'glove', .72)
-        b.tube([K.lerp(T, -.15), K.lerp(T, .1), K.lerp(T, .6), K.lerp(T, 1.0), K.lerp(T, 1.12)], [.033, .035, .034, .028, .014],
-               [{ha: .7, fi: .3}, {ha: .4, fi: .6}, {fi: 1}, {fi: 1}, {fi: 1}], 'glove', .55)
-        M = W.lerp(K, .35)
-        b.tube([M + V((0, -.02, 0)), M + V((-x * .006, -.045, -.018)), M + V((-x * .016, -.050, -.048)), M + V((-x * .02, -.048, -.056))], [.014, .015, .013, .006], [{ha: 1}] * 4, 'glove')
-
-        th, ca, ft, to = (f'{n}.{s}' for n in ('Thigh', 'Calf', 'Foot', 'Toe'))
-        H, N, A = HEAD[th], HEAD[ca], HEAD[ft]
-        b.tube([H + V((-x * .012, 0, .03)), H.lerp(N, .12), H.lerp(N, .5), H.lerp(N, .88), N, N.lerp(A, .12), N.lerp(A, .35), N.lerp(A, .5)],
-               [.070, .072, .066, .057, .056, .056, .058, .050],
-               [{'Pelvis': .8, th: .2}, {'Pelvis': .25, th: .75}, {th: 1}, {th: .8, ca: .2}, {th: .5, ca: .5}, {th: .2, ca: .8}, {ca: 1}, {ca: 1}], 'trouser')
-        b.tube([N.lerp(A, .33), N.lerp(A, .36), N.lerp(A, .45), N.lerp(A, .75), N.lerp(A, .95), A + V((0, 0, -.035))], [.058, .067, .063, .052, .050, .046],
-               [{ca: 1}, {ca: 1}, {ca: 1}, {ca: 1}, {ca: .5, ft: .5}, {ft: 1}], 'boot')
-        X = x * .1
-
-        def fw(p, ft=ft, to=to):
-            k = min(max((-.095 - p.y) / .05, 0), 1)
-            return {ft: 1 - k, to: k}
-        shoe = [(.066, .030, .030, .045), (.058, .043, .043, .052), (.02, .047, .046, .056), (-.04, .046, .040, .050), (-.09, .050, .034, .040),
-                (-.14, .048, .029, .033), (-.175, .034, .022, .027), (-.19, .012, .012, .020)]
-        b.loft([((X, y, c), (rx, 0, 0), (0, 0, min(rz, c - .012)), fw) for y, rx, rz, c in shoe], 'boot')
-        b.loft([((X, y, .008), (rx, 0, 0), (0, 0, .0078), fw) for y, rx in ((.066, .030), (.055, .046), (0, .049), (-.09, .053), (-.14, .051), (-.178, .036), (-.194, .014))], 'lining')
-    # satchel on the left hip, strap from the right shoulder
-    sat = {'Pelvis': .8, 'Thigh.L': .2}
-    b.loft([((.185 + d, .03, .87), (0, .075 * k, 0), (0, 0, .062 * k), sat) for d, k in ((-.03, .85), (-.022, 1), (.03, 1), (.04, .85))], 'glove')
-    b.loft([((.185 + d, .03, .895), (0, .078 * k, 0), (0, 0, .040 * k), sat) for d, k in ((.02, 1), (.043, 1), (.048, .85))], 'boot')
-    for side in (-1, 1):
-        pts = [(-.075, 0, 1.425), (-.06, side * .088, 1.375), (0, side * .117, 1.25), (.07, side * .104, 1.10), (.145, side * .062, .96), (.17, .03, .92)]
-        b.tube(pts, [.014] * 6, [torso_w(V(p)) for p in pts], 'boot', .35)
+    d.stack([(1.698, .104, .116, .004), (1.705, .106, .118, .004), (1.722, .103, .114, .005), (1.728, .097, .108, .005)], 'band', h)
+    d.ball((.104, -.02, 1.713), (.007, .016, .016), h, 'brass')
 
     # pole, shod foot, crook and lantern, at rest beside her
     O = HEAD['Staff']
     st, la = {'Staff': 1}, {'Lantern': 1}
     zs = [BUTT + .10, -.5, 0, .5, TIP - .05]
-    b.tube([O + V((0, 0, z)) for z in zs], [.0145, .0155, .016, .015, .0135], [st] * 5, 'wood')
-    b.tube([O + V((0, 0, z)) for z in (BUTT, BUTT + .015, BUTT + .10, BUTT + .13)], [.010, .019, .0195, .016], [st] * 4, 'iron')
-    b.tube([O + V((0, 0, z)) for z in (-.16, -.155, .155, .16)], [.016, .0185, .0185, .016], [st] * 4, 'lining')
+    d.tube([O + V((0, 0, z)) for z in zs], [.0145, .0155, .016, .015, .0135], [st] * 5, 'wood')
+    d.tube([O + V((0, 0, z)) for z in (BUTT, BUTT + .015, BUTT + .10, BUTT + .13)], [.010, .019, .0195, .016], [st] * 4, 'iron')
+    d.tube([O + V((0, 0, z)) for z in (-.16, -.155, .155, .16)], [.016, .0185, .0185, .016], [st] * 4, 'wrap')
     arc = [O + V((0, 0, TIP - .10)), O + V((0, 0, TIP - .02))]
     arc += [O + V((0, -CROOK / 2 + math.cos(t) * CROOK / 2, TIP - .02 + math.sin(t) * .075)) for t in (math.pi * k / 8 for k in range(1, 8))]
     arc += [O + V((0, -CROOK, TIP - .015)), O + V((0, -CROOK, TIP - .002))]
-    b.tube(arc, [.0165, .0115] + [.0095] * 7 + [.0085, .0085], [st] * len(arc), 'brass')
+    d.tube(arc, [.0165, .0115] + [.0095] * 7 + [.0085, .0085], [st] * len(arc), 'brass')
     h0 = HEAD['Lantern']
 
     def lan(rows, mat):
-        b.loft([(h0 + V((0, 0, -z)), (r, 0, 0), (0, r, 0), la) for z, r in rows], mat)
+        d.loft([(h0 + V((0, 0, -z)), (r, 0, 0), (0, r, 0), la) for z, r in rows], mat)
     lan([(-.004, .006), (.03, .006), (.034, .012), (.045, .016), (.062, .046), (.070, .050), (.074, .044)], 'brass')
-    lan([(.072, .034), (.085, .040), (.125, .041), (.150, .034)], 'glow')
+    b.loft([(h0 + V((0, 0, -z)), (r, 0, 0), (0, r, 0), la) for z, r in ((.072, .034), (.085, .040), (.125, .041), (.150, .034))], 'glow')
     lan([(.148, .042), (.153, .048), (.166, .048), (.176, .030), (.180, .010)], 'brass')
     for k in range(4):
         a = math.pi / 4 + k * math.pi / 2
         o = V((math.cos(a) * .044, math.sin(a) * .044, 0))
-        b.tube([h0 + o + V((0, 0, -.068)), h0 + o + V((0, 0, -.155))], [.0035, .0035], [la] * 2, 'iron')
-    # the top of the legs is always under the skirt: coat-coloured, so a deep lunge never flashes white
-    for i, q in enumerate(b.f):
-        if b.m[i] == 'trouser' and sum(b.v[v].z for v in q) / len(q) > .70:
-            b.m[i] = 'coat'
+        d.tube([h0 + o + V((0, 0, -.068)), h0 + o + V((0, 0, -.155))], [.0035, .0035], [la] * 2, 'iron')
     return b
 
 
@@ -1055,6 +1021,8 @@ def make_scene():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
     sc.render.fps = FPS
+    who = dress.person()
+    fit(dress.places(who))
     arm = bpy.data.objects.new('WeiNan', bpy.data.armatures.new('WeiNan'))
     sc.collection.objects.link(arm)
     bpy.context.view_layer.objects.active = arm
@@ -1065,7 +1033,14 @@ def make_scene():
         if p:
             e.parent = arm.data.edit_bones[p]
     bpy.ops.object.mode_set(mode='OBJECT')
-    body = build_body()
+    dress.dress(who)
+    body = build_body(Props(who, dress.PAINTS))
+    cloth = dress.finish(who)
+    cloth.parent = arm
+    flat = [v.co.y - HEAD['Foot.L'].y for v in cloth.data.vertices if v.co.z < .003 and v.co.x > 0 and v.co.y > -.4]
+    SOLE[:] = [HEAD['Toe.L'].y - HEAD['Foot.L'].y, max(flat)]
+    print('SOLE', SOLE)
+    cloth.modifiers.new('Armature', 'ARMATURE').object = arm
     me = bpy.data.meshes.new('WeiNanBody')
     me.from_pydata(body.v, [], body.f)
     names = list(MATS)
@@ -1133,8 +1108,8 @@ def animate(arm, name, at, T, loop):
         for s in 'LR':
             stats['lowest_knee_mm'] = min(stats['lowest_knee_mm'], pose['Calf.' + s][0].z * 1000)
             h, m = pose['Foot.' + s]
-            for y in (.066, -.13):
-                p = h + m @ (V((HEAD['Foot.' + s].x, y, 0)) - HEAD['Foot.' + s])
+            for y in SOLE:
+                p = h + m @ V((0, y, -HEAD['Foot.' + s].z))
                 stats['lowest_foot_mm'] = min(stats['lowest_foot_mm'], p.z * 1000)
         stats['lowest_pole_mm'] = min(stats['lowest_pole_mm'], min((o + R @ V((0, 0, z))).z for z in (BUTT, TIP)) * 1000)
         for bn, (h, m) in pose.items():
@@ -1178,7 +1153,7 @@ def main():
     bpy.ops.export_scene.gltf(
         filepath=args[0], export_format='GLB', export_yup=True, export_animations=True, export_animation_mode='ACTIONS',
         export_force_sampling=True, export_optimize_animation_size=True, export_skins=True, export_def_bones=False,
-        export_texcoords=False, export_materials='EXPORT', export_extras=False)
+        export_texcoords=True, export_image_format='WEBP', export_image_quality=84, export_materials='EXPORT', export_extras=False)
     if len(args) > 1:
         with open(args[1], 'w', encoding='utf-8') as fh:
             json.dump(report, fh, indent=1, ensure_ascii=False)
