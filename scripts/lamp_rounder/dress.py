@@ -64,6 +64,10 @@ def places(f):
     return {name(b): Vector(p) for b, p in f.body.bone_at.items()}
 
 
+PLACED = []   # where the paint of the finished picture lies
+SINK = .020   # how far the head comes down: the base has a long neck
+
+
 class Painted:
     """The `loft` of build.Body, on the painted picture."""
 
@@ -174,6 +178,9 @@ def dress(f):
     satchel(f, solid(vest, long), long[0], sway)
     wrap(f, TEAL)
     scarf(f, [vest, *cape], TEAL, 'D9C58F', thick=.029, tail=.21)
+    # its hanging end is two sheets that look at each other; change their places, so each looks outward
+    for part, back in ((f.parts[-2], .004), (f.parts[-1], -.004)):
+        part['p'] = part['p'] + [0, back, 0]
     return z
 
 
@@ -270,13 +277,35 @@ def strap(f, over, near, sway):
     f.grid(g, f.rect(18, 190, leather('4A3222', lambda s: [('B89468', .7 * ease(.2, .7, np.sin(s.v * 420)) * ease(.05, .02, np.abs(np.abs(s.u - .5) - .24)))])), np.repeat(w, 4, 0), flip=False)
 
 
-def finish(f):
-    """Bakes the picture and gives every group of weights its name in our skeleton."""
+def without_specks(shade, wide=19):
+    """Fills dark spots narrower than `wide` pixels: rays that catch a corner of the belt or the mantle leave them on pale cloth."""
+    def sweep(a, best, axis):
+        r = wide // 2
+        pad = np.pad(a, [(r, r) if i == axis else (0, 0) for i in range(2)], mode='edge')
+        return best(np.lib.stride_tricks.sliding_window_view(pad, wide, axis=axis), axis=-1)
+    for best in (np.max, np.min):
+        for axis in (0, 1):
+            shade = sweep(shade, best, axis)
+    return shade
+
+
+def finish(f, pale=()):
+    """Bakes the picture and gives every group of weights its name in our skeleton. pale: rects cleaned of baked specks."""
     used = sorted({p['rect'] for p in f.parts})
     f.rects = [f.rects[i] for i in used]
     for p in f.parts:
         p['rect'] = used.index(p['rect'])
+    bake, clean = f._bake, [used.index(i) for i in pale]
+
+    def cleaned(*args):
+        shade = bake(*args)
+        for r in (f.rects[i] for i in clean):
+            at = np.s_[r['y']:r['y'] + r['h'], r['x']:r['x'] + r['w'], 0]
+            shade[at] = without_specks(shade[at])
+        return shade
+    f._bake = cleaned
     ob = f.build(tint=(.55, .60, .62))['Body']
+    PLACED[:] = f.rects
     for g in ob.vertex_groups:
         g.name = name(g.name)
     return ob

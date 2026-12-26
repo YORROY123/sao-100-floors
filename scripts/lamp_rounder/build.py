@@ -19,6 +19,7 @@ from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dress  # noqa: E402
+import expression  # noqa: E402
 
 FPS = 30
 V = Vector
@@ -508,6 +509,7 @@ def swing(at, T, loop):
 class Body:
     def __init__(self):
         self.v, self.f, self.w, self.m = [], [], [], []
+        self.shapes = {n: {} for n in expression.SHAPES}   # {shape: {vertex: how far it moves}}
 
     def loft(self, rings, mat, cap=True):
         """rings: [(centre, axis a, axis b, weights or function(vertex) -> weights)]"""
@@ -560,7 +562,7 @@ MATS = {
     'boot': ('3A2C25', .6, 0), 'skin': ('E2A684', .6, 0), 'hair': ('4B4F58', .6, 0), 'hat': ('2E3B45', .85, 0),
     'glove': ('6B4A32', .7, 0), 'wood': ('7A5634', .7, 0), 'brass': ('C79A45', .3, .9), 'iron': ('4A4D52', .45, .8),
     'eye': ('241C1E', .4, 0), 'white': ('F1ECE4', .4, 0), 'iris': ('4E8A5E', .3, 0), 'irisin': ('A6D08A', .3, 0), 'irisdk': ('24452F', .3, 0), 'shine': ('FFFFFF', .3, 0), 'scleradk': ('A9A5A8', .5, 0), 'freckle': ('A9683F', .7, 0), 'hairlt': ('5F646F', .6, 0), 'glow': ('FFC766', .4, 0), 'lip': ('8E4A3E', .6, 0), 'lipin': ('C98872', .6, 0), 'crease': ('A06A4C', .7, 0), 'brow': ('33363E', .7, 0),
-    'hairin': ('3B3F48', .7, 0),
+    'hairin': ('3B3F48', .7, 0), 'lid': ('E2A684', .6, 0), 'mouth': ('5A2422', .8, 0),
 }
 
 
@@ -595,6 +597,56 @@ class Features:
 
     def __init__(self, b, h, hit):
         self.b, self.h, self.cast, self.ball = b, h, hit, None
+
+    def shape(self, name, s0, s1, to):
+        """Vertices s0 to s1 go to to(v) in the shape `name`."""
+        for i in range(s0, s1):
+            expression.add(self.b, name, i, to(self.b.v[i]) - self.b.v[i])
+
+    def slide(self, v, x, z):
+        """The place (x, z) on the skin, as far in front of it as v is now."""
+        a, c = self.hit('Skin', v.x, v.z), self.hit('Skin', x, z)
+        return V((x, v.y + (c.y - a.y if a and c else 0), z))
+
+    def brow(self, x, pts, widths, lift=.0009):
+        s0 = len(self.b.v)
+        self.stroke(pts, widths, lift, 'brow', x=x)
+        a, c = pts[0][0], pts[-1][0]
+        far = lambda v: min(max((abs(v.x) - a) / (c - a), 0), 1)  # noqa: E731
+        self.shape('Stern', s0, len(self.b.v), lambda v: self.slide(v, v.x - x * .0016 * (1 - far(v)), v.z - .0058 * (1 - far(v)) ** 1.3 + .0008 * far(v)))
+        self.shape('Raise', s0, len(self.b.v), lambda v: self.slide(v, v.x, v.z + .0050 - .0018 * far(v)))
+        self.shape('Smile', s0, len(self.b.v), lambda v: self.slide(v, v.x, v.z + .0014))
+
+    def mouth(self, z, sides, wide, low=.0098):
+        """The line of the lips and, waiting behind it, an open mouth. sides: {1 or -1: (points, widths)}."""
+        def corner(v, up, out):
+            k = min(abs(v.x) / wide, 1.1)
+            return self.slide(v, v.x * (1 + out * k), v.z + up * k ** 1.6)
+
+        def front(x, z, lift):   # clear of the lips and the chin of the base, which bulge
+            ys = [p.y for p in (self.hit('Skin', x + i * .002, z + j * .002) for i in (-1, 0, 1) for j in (-2, -1, 0, 1, 2)) if p]
+            return V((x, min(ys) - lift, z))
+
+        def rim(q, w=.86):
+            return math.sqrt(max(1 - (q / (wide * w)) ** 2, 0))
+        s0 = len(self.b.v)
+        self.patch(-wide * .86, wide * .86, lambda q: z - .0005, lambda q: z + .0004, .0008, 'mouth', cols=14, rows=4)
+        self.shape('Open', s0, len(self.b.v), lambda v: front(v.x * .94, z + .0008 - (z + .0004 - v.z) / .0009 * low * rim(v.x), .0004))
+        s0 = len(self.b.v)
+        self.patch(-wide * .86, wide * .86, lambda q: z - .0005, lambda q: z + .0002, .0011, 'lip', cols=14, rows=1)
+        self.shape('Open', s0, len(self.b.v), lambda v: front(v.x * .94, z + .0008 - low * rim(v.x) + (v.z - z) * 1.4, .0010))
+        s0 = len(self.b.v)
+        for x, (pts, widths) in sides.items():
+            self.stroke(pts, widths, .0014, 'lip', 14, 4, x)
+        end = len(self.b.v)
+        self.shape('Smile', s0, end, lambda v: corner(v, .0056, .20))
+        self.shape('Stern', s0, end, lambda v: corner(v, -.0026, -.04))
+        self.shape('Open', s0, end, lambda v: front(v.x * .94, v.z + .0008, .0012))
+
+    def lower_lip(self, *patch):
+        s0 = len(self.b.v)
+        self.patch(*patch, .0004, 'lipin', cols=8, rows=1)
+        self.shape('Open', s0, len(self.b.v), lambda v: self.slide(v, v.x, v.z - .0088))
 
     def hit(self, on, x, z):
         return V((x, self.ball(x, z), z)) if on == 'Ball' else self.cast(on, x, z)
@@ -687,6 +739,22 @@ class Features:
         # both lights sit on the same side in both eyes: there is one sun
         self.oval(cx - rx * .36, cz + rz * .36, rx * .27, rz * .25, .0030, 'shine', E, cols=10, rows=2)
         self.oval(cx + rx * .34, cz - rz * .42, rx * .13, rz * .12, .0030, 'shine', E, cols=8, rows=2)
+        # the lid waits behind the lash line and comes down to just above the lower one
+        shut = lambda q: lo(q) + .0010  # noqa: E731
+
+        def before(q, z):   # in front of all the paint on the eye and of the rim below it
+            ys = [p.y for p in (self.hit('Skin', q, z - d) for d in (.0015, .003)) if p]
+            return min([self.hit('Ball', q, z).y - .0040] + [y - .0006 for y in ys])
+        s0 = len(self.b.v)
+        self.patch(x * (a - .0012), x * (c + .0012), lambda q: hi(q) + .0002, lambda q: hi(q) + .0016, .0004, 'lid', E, 16, 4)
+
+        def fall(v):
+            k = (hi(v.x) + .0016 - v.z) / .0014
+            z = hi(v.x) + .0030 + (shut(v.x) - hi(v.x) - .0030) * k
+            return V((v.x, before(v.x, z), z))
+        self.shape('Blink', s0, len(self.b.v), fall)
+        narrow = lambda s0, s1, to: [self.shape(n, s0, s1, lambda v, k=k: v.lerp(to(v), k)) for n, k in (('Smile', .30), ('Stern', .18))]  # noqa: E731
+        narrow(s0, len(self.b.v), fall)
 
         # lids: hung in front of the skin at the rim, so that they also read from the side
         def rim(q, z):
@@ -704,7 +772,7 @@ class Features:
             th = pchip([0, .2, .55, .82, 1], o['lid'], t, False)
             y = rim(q, hi(q)) - .0012 + over * .0035
             rows.append([V((x * u, y + .0014, z - .0007)), V((x * u, y, z + th * .35)), V((x * u, y + .0002, z + th)), V((x * u, y + .0022, z + th + .0002))])
-        s0 = len(b.v)
+        s0 = lashes = len(b.v)
         for r in rows:
             b.v += r; b.w += [h] * 4
         for i in range(N):
@@ -720,6 +788,13 @@ class Features:
             b.v += [p0, p1, tip, r2 + V((0, -.0012, 0))]; b.w += [h] * 4
             b.f += [(s0, s0 + 3, s0 + 2), (s0 + 3, s0 + 1, s0 + 2)]; b.m += [line] * 2
 
+        def drop(v):
+            q = x * min(max(x * v.x, a), c)
+            z = shut(q)
+            return v + V((0, before(q, z) - .0008 - (rim(q, hi(q)) - .0012), z - hi(q)))
+        self.shape('Blink', lashes, len(b.v), drop)
+        narrow(lashes, len(b.v), drop)
+
         def under(u):
             return lo(x * u)
         us = [c - w * k for k in (.62, .45, .28, .12, .0)]
@@ -733,9 +808,11 @@ class Features:
             q = s0 + i * 2
             b.f.append((q, q + 2, q + 3, q + 1)); b.m.append(o['under'])
         # the fold above the lid
-        n = [a + w * k for k in (.12, .35, .62, .88, 1.05)]
+        n, s0 = [a + w * k for k in (.12, .35, .62, .88, 1.05)], len(b.v)
         self.stroke([(u, hi(x * u) + o['fold'] + pchip([0, .5, 1], [-.001, 0, -.0004], (u - a) / w if u < c else 1, False)) for u in n],
                     [.0002, .0008, .0010, .0008, .0002], .0004, o['crease'], x=x)
+        self.shape('Blink', s0, len(b.v), lambda v: self.slide(v, v.x, v.z - .0022))
+        self.shape('Raise', s0, len(b.v), lambda v: self.slide(v, v.x, v.z + .0012))
 
 
 def older(p):
@@ -851,16 +928,16 @@ def face(b, h):
     for x in (1, -1):
         f.eye(x, dict(line='eye', under='crease', crease='crease', rest=.0020, gaze=-.0008, lift=.0006, iris=(.0112, .0122), wing=(.0050, .0002),
                       lid=[.0008, .0022, .0030, .0030, .0001], lash=(), fold=.0062))
-        f.stroke([(.0155, 1.6222), (.0180, 1.6231), (.026, 1.6262), (.040, 1.6288), (.052, 1.6262), (.061, 1.6205)], [.0004, .0042, .0060, .0056, .0038, .0004], .0009, 'brow', x=x)
+        f.brow(x, [(.0155, 1.6222), (.0180, 1.6231), (.026, 1.6262), (.040, 1.6288), (.052, 1.6262), (.061, 1.6205)], [.0004, .0042, .0060, .0056, .0038, .0004])
         # laughter at the outer corner: about forty, and mostly good years
         for (u, z), (u1, z1) in (((.0655, 1.5925), (.0705, 1.5945)), ((.0650, 1.5885), (.0700, 1.5865))):
             f.stroke([(u, z), ((u + u1) / 2, (z + z1) / 2), (u1, z1)], [.0010, .0008, .0002], .0004, 'crease', 5, 1, x)
         f.stroke([(.0022, 1.5540), (.0050, 1.5536), (.0080, 1.5549)], [.0002, .0009, .0002], .0004, 'crease', 6, 1, x)
         for u, w, q in ((.012, 1.5715, .8), (.020, 1.5675, 1.0), (.027, 1.5705, .8), (.033, 1.5650, 1.0), (.040, 1.5690, .8), (.046, 1.5640, .9), (.026, 1.5615, .7)):
             f.oval(x * u + (0 if x > 0 else .0017), w + (.0012 if x > 0 else -.0006), .0012 * q, .0011 * q, .0005, 'freckle', cols=6, rows=2)
-    f.patch(-.0085, .0085, lambda q: zm - .0062 + 12 * q * q, lambda q: zm - .0050 + 2 * q * q, .0004, 'lipin', cols=8, rows=1)
-    for x in (1, -1):
-        f.stroke([(0, zm), (.007, zm + .0003), (.0135, zm + .0017), (.0195, zm + .0046)], [.0023, .0021, .0018, .0006], .0014, 'lip', 14, 4, x)
+    f.lower_lip(-.0085, .0085, lambda q: zm - .0062 + 12 * q * q, lambda q: zm - .0050 + 2 * q * q)
+    line = [(0, zm), (.007, zm + .0003), (.0135, zm + .0017), (.0195, zm + .0046)], [.0023, .0021, .0018, .0006]
+    f.mouth(zm, {1: line, -1: line}, .0195)
 
     # hair pressed down by the hat: every root ends inside the brim (z 1.672-1.70), so nothing can come through the crown
     hr = Hair(b, h, size=(.098, .110, .104, .100), draw=.26)
@@ -931,7 +1008,7 @@ def srgb(h):
 
 
 # Face materials: {name: (roughness, own light)}. Matt skin, and eyes with a trace of light for the shade of a hat.
-FACE_LOOK = {'skin': (.85, 0), 'lip': (.7, 0), 'blush': (.85, 0), 'freckle': (.85, 0), 'white': (.9, .06), 'iris': (.7, .06), 'irisin': (.7, .06), 'eye': (.8, 0), 'line': (.8, 0),
+FACE_LOOK = {'skin': (.85, 0), 'lid': (.85, 0), 'mouth': (.9, 0), 'lip': (.7, 0), 'blush': (.85, 0), 'freckle': (.85, 0), 'white': (.9, .06), 'iris': (.7, .06), 'irisin': (.7, .06), 'eye': (.8, 0), 'line': (.8, 0),
              'irisdk': (.7, .06), 'scleradk': (.9, .04), 'shine': (.5, .35), 'lipin': (.7, 0), 'crease': (.85, 0), 'brow': (.8, 0)}
 
 
@@ -1013,7 +1090,7 @@ def face_light(ob):
     for p in drawn:
         k = kind[p.material_index]
         for c, i in zip(p.loop_indices, p.vertices):
-            if k in ('lip', 'blush', 'freckle'):
+            if k in ('lip', 'blush', 'freckle', 'mouth'):
                 t = tris[tree.find_nearest(co[i])[2]]
                 near = [1 / ((co[pts[j]] - co[i]).length + 1e-5) for j in t]
                 n = sum((on[j] * a for j, a in zip(t, near)), V()).normalized()
@@ -1036,12 +1113,97 @@ def face_light(ob):
             p.inputs['Emission Color'].default_value = [c * FACE_LOOK[k][1] for c in p.inputs['Base Color'].default_value[:3]] + [1]
 
 
+# One draw call per surface instead of one per colour; the colours move into the picture.
+SURFACES = {'Hair': ('hair', 'hairlt', 'hairin', 'bead'), 'Eyes': ('white', 'iris', 'irisin', 'irisdk', 'scleradk'), 'EyesLight': ('shine',), 'Glow': ('glow',)}
+
+
+def join_materials(ob, cloth):
+    """Call it after face_light, which still tells the parts of the face apart by their materials.
+
+    Every colour becomes a small square in a free corner of the painted picture, so that looks which only know a picture,
+    like docs/shared/anime/anime-material.js, fit these figures too (it knows hair and eyes by the start of the name).
+    """
+    me = ob.data
+    shader = lambda m: next(x for x in m.node_tree.nodes if x.type == 'BSDF_PRINCIPLED')  # noqa: E731
+    kind = [m.name.split('_', 1)[1] for m in me.materials]
+    image = next(n.image for n in cloth.data.materials[0].node_tree.nodes if n.type == 'TEX_IMAGE' and n.image)
+    size, side, wide = image.size[0], 16, 8
+    pix = np.empty(size * size * 4, np.float32)
+    image.pixels.foreach_get(pix)
+    pix = pix.reshape(size, size, 4)
+    taken = np.zeros((size, size), bool)
+    for q in dress.PLACED:
+        taken[max(q['y'] - 4, 0):q['y'] + q['h'] + 4, max(q['x'] - 4, 0):q['x'] + q['w'] + 4] = True
+    tall = -(-len(kind) // wide)
+    X, Y = next((x, y) for y in range(0, size - tall * side, side) for x in range(0, size - wide * side, side) if not taken[y:y + tall * side, x:x + wide * side].any())
+    for i, k in enumerate(kind):
+        x, y = X + i % wide * side, Y + i // wide * side
+        pix[y:y + side, x:x + side, :3] = [int(MATS[k][0][j:j + 2], 16) / 255 for j in (0, 2, 4)]
+    image.pixels.foreach_set(pix.ravel())
+    image.update()
+    image.pack()
+    goes = [next((n for n, parts in SURFACES.items() if k in parts), 'Skin') for k in kind]
+    order = [n for n in ('Skin', *SURFACES) if n in goes]
+    old = [p.material_index for p in me.polygons]
+    uv = me.uv_layers.new(name='UVMap').data
+    for p in me.polygons:
+        i = p.material_index
+        for c in p.loop_indices:
+            uv[c].uv = ((X + (i % wide + .5) * side) / size, (Y + (i // wide + .5) * side) / size)
+    looks = {'Skin': (.85, None), 'Hair': (.55, None), 'Eyes': (.8, .035), 'EyesLight': (.5, .35), 'Glow': (.4, None)}
+    keep = {n: me.materials[goes.index(n)] for n in order}
+    me.materials.clear()
+    for n in order:
+        m, (rough, light) = keep[n], looks[n]
+        m.name = n + '_WeiNan'
+        q, tree = shader(m), m.node_tree
+        q.inputs['Roughness'].default_value, q.inputs['Metallic'].default_value = rough, 0
+        if light:
+            q.inputs['Emission Color'].default_value, q.inputs['Emission Strength'].default_value = (light, light, light, 1), 1
+        node = tree.nodes.new('ShaderNodeTexImage')
+        node.image = image
+        tree.links.new(node.outputs['Color'], q.inputs['Base Color'])
+        me.materials.append(m)
+    for p, i in zip(me.polygons, old):
+        p.material_index = order.index(goes[i])
+    me.update()
+
+
+def sink(ob):
+    """The head of the base stands high for this trunk. It comes down by dress.SINK, and the neck gives way."""
+    head = ob.vertex_groups['Head'].index
+    low = [dress.SINK * sum(g.weight for g in v.groups if g.group == head) for v in ob.data.vertices]
+    keys = ob.data.shape_keys
+    for data in ([k.data for k in keys.key_blocks] if keys else []) + [ob.data.vertices]:
+        for v, d in zip(data, low):
+            v.co.z -= d
+
+
+def split_face(ob):
+    """Only what moves carries the shapes; hair and glass become an object of their own."""
+    import bmesh
+    rest = ob.copy()
+    rest.data = ob.data.copy()
+    rest.shape_key_clear()
+    bpy.context.scene.collection.objects.link(rest)
+    still = [i for i, m in enumerate(ob.data.materials) if m.name.startswith(('Hair', 'Glow'))]
+    for o, drop in ((ob, lambda i: i in still), (rest, lambda i: i not in still)):
+        bm = bmesh.new(); bm.from_mesh(o.data)
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if drop(f.material_index)], context='FACES')
+        bm.to_mesh(o.data); bm.free()
+    ob.name = ob.data.name = 'WeiNanFace'
+    rest.name = rest.data.name = 'WeiNanHair'
+    return ob
+
+
 def make_scene():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
     sc.render.fps = FPS
     who = dress.person()
-    fit(dress.places(who))
+    places = dress.places(who)
+    places['Head'] = places['Head'] - V((0, 0, dress.SINK))
+    fit(places)
     arm = bpy.data.objects.new('WeiNan', bpy.data.armatures.new('WeiNan'))
     sc.collection.objects.link(arm)
     bpy.context.view_layer.objects.active = arm
@@ -1086,6 +1248,11 @@ def make_scene():
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.to_mesh(me); bm.free()
     ob = bpy.data.objects.new('WeiNanBody', me)
+    ob.shape_key_add(name='Basis')
+    for n in expression.SHAPES:
+        key = ob.shape_key_add(name=n, from_mix=False)
+        for i, d in body.shapes[n].items():
+            key.data[i].co += d
     sc.collection.objects.link(ob)
     ob.parent = arm
     groups = {n: ob.vertex_groups.new(name=n) for n in BONES}
@@ -1095,7 +1262,10 @@ def make_scene():
                 groups[n].add([i], k, 'REPLACE')
     ob.modifiers.new('Armature', 'ARMATURE').object = arm
     face_light(ob)
-    return arm, ob
+    join_materials(ob, cloth)
+    for o in (ob, cloth):
+        sink(o)
+    return arm, split_face(ob)
 
 
 def animate(arm, name, at, T, loop):
@@ -1155,6 +1325,21 @@ def animate(arm, name, at, T, loop):
     return {k: round(v, 2) for k, v in stats.items()}
 
 
+# What the face does in every clip: [(second, {shape: amount})] and the seconds at which the eyes shut.
+FACES = {
+    'Idle': ([(0, dict(Smile=.25)), (1.4, dict(Smile=.45, Raise=.15)), (2.8, dict(Smile=.15)), (4, dict(Smile=.25))], (1.0, 3.2)),
+    'Walk': ([(0, dict(Smile=.25))], ()),
+    'Run': ([(0, dict(Stern=.25, Open=.30)), (.33, dict(Stern=.25, Open=.45)), (.66, dict(Stern=.25, Open=.30))], ()),
+    'LightLamp': ([(0, dict(Smile=.2)), (.6, dict(Raise=.6)), (1.25, dict(Raise=.5, Stern=.2)), (1.7, dict(Smile=.9, Raise=.3)), (2.6, dict(Smile=.8)), (3.2, dict(Smile=.2))], (.35, 2.3)),
+    'KneelRepair': ([(0, dict(Stern=.25)), (1.5, dict(Stern=.45)), (3, dict(Stern=.25))], (1.2,)),
+    'Greet': ([(0, dict(Smile=.2)), (.45, dict(Smile=1, Raise=.7, Open=.35)), (1.0, dict(Smile=1, Raise=.3)), (1.5, dict(Smile=.9)), (2, dict(Smile=.2))], (1.2,)),
+    'PoleGuard': ([(0, dict(Stern=.7))], (1.1,)),
+    'PoleThrust': ([(0, dict(Stern=.7)), (.30, dict(Stern=1)), (.45, dict(Stern=1, Open=.9)), (.66, dict(Stern=1, Open=.5)), (1.2, dict(Stern=.7))], ()),
+    'PoleSweep': ([(0, dict(Stern=.7)), (.38, dict(Stern=1)), (.56, dict(Stern=1, Open=.9)), (.85, dict(Stern=1, Open=.4)), (1.5, dict(Stern=.7))], ()),
+    'Stagger': ([(0, dict()), (.10, dict(Blink=1, Stern=.8, Open=.8)), (.40, dict(Blink=.8, Stern=.9, Open=.6)), (.75, dict(Raise=.4, Stern=.5, Open=.3)), (1.47, dict())], ()),
+}
+
+
 def build():
     arm, ob = make_scene()
     report = {}
@@ -1173,6 +1358,7 @@ def main():
         filepath=args[0], export_format='GLB', export_yup=True, export_animations=True, export_animation_mode='ACTIONS',
         export_force_sampling=True, export_optimize_animation_size=True, export_skins=True, export_def_bones=False,
         export_texcoords=True, export_image_format='WEBP', export_image_quality=84, export_materials='EXPORT', export_extras=False)
+    expression.write(args[0], ob.name, {n: (CLIPS[n][1], *FACES[n]) for n in CLIPS})
     if len(args) > 1:
         with open(args[1], 'w', encoding='utf-8') as fh:
             json.dump(report, fh, indent=1, ensure_ascii=False)
