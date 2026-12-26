@@ -139,6 +139,10 @@ def dress(f):
     z = vest[0][:, 2].min() + .030
     first = len(f.parts)
     long_sleeves(f, COAT, CAPE, solid(vest), start=.40, room=(.009, .014, .018, .021, .017))
+    for i in (first, first + 2):                                   # narrower under the cuff, or its folds come through
+        g = f.parts[i]['p'].reshape(18, 14, 3)
+        middle = g[-3:].mean(1, keepdims=True)
+        f.parts[i]['p'] = np.concatenate([g[:-3], middle + (g[-3:] - middle) * np.array([.95, .86, .84])[:, None, None]]).reshape(-1, 3)
     sleeves = [(f.parts[i]['p'], f.parts[i]['faces']) for i in (first, first + 2)]
     arms = b.w[:, [i for i, n in enumerate(BONES) if n.split('.')[0] in ('UpperArm', 'LowerArm', 'Hand', 'Fingers', 'Tips')]].sum(1) > .2
     trunk = b.p, b.faces[(b.labels == 'body') & ~arms[b.faces].any(1)]
@@ -158,9 +162,11 @@ def dress(f):
             k = ease(y + .022, y - .022, part['p'][:, 1])
             part['w'] = np.array(part['w'])
             part['w'][:, toe], part['w'][:, foot] = part['w'][:, foot] * k, part['w'][:, foot] * (1 - k)
+    lined(f, first, '35241B')
     # leather gloves: the hands of the base, a little thicker
     f.shell(('body', 'hand'), [lambda q: np.abs(q[:, 0]) - v['hand'] + .055], .0022, f.rect(210, 120, leather('74502F', lambda s: [
         ('4A301C', .8 * np.exp(-((np.abs(s.q[:, 0]) - v['hand'] - .046) / .0016) ** 2)), ('4A301C', .8 * np.exp(-((np.abs(s.q[:, 0]) - v['hand'] - .010) / .0016) ** 2))])), smooth=1, rim=.003)
+    wrists(f, '3A2A22', .019)
     first = len(f.parts)
     belt(f, (vest, long), z, '4A3222', tall=.040)
     rim, w = f.parts[first]['p'][:32], f.parts[first]['w'][:32]     # closes the gap between the belt and the waist
@@ -182,6 +188,27 @@ def dress(f):
     for part, back in ((f.parts[-2], .004), (f.parts[-1], -.004)):
         part['p'] = part['p'] + [0, back, 0]
     return z
+
+
+def lined(f, first, color):
+    """An inner wall for the open top of each boot, so nobody looks through it when the knee bends."""
+    rect = f.rect(40, 24, leather(color))
+    for part in [p for p in f.parts[first:] if len(p['p']) == 12 * 18]:
+        rim, w = part['p'][-18:], part['w'][-18:]
+        middle = rim.mean(0)
+        f.grid(np.array([middle + (rim - middle) * k - [0, 0, down] for k, down in ((1, 0), (.95, .02), (.80, .07))]), rect, np.tile(w, (3, 1)), closed=True)
+
+
+def wrists(f, color, flare):
+    """A dark wrist inside each glove, wider inside the sleeve: a bent hand shows no gap there. It turns with the forearm only."""
+    rect, a = f.rect(40, 24, cloth(color)), np.linspace(0, 2 * np.pi, 14, endpoint=False)
+    for side, tag in (('left', '.L'), ('right', '.R')):
+        _, c, d, flesh = f.body.limb([side + j for j in ('Shoulder', 'UpperArm', 'LowerArm', 'Hand')], 2.70, 2.99, 6)
+        rows = []
+        for m, q, r, out in zip(c, kit.unit(d), flesh, (flare, flare * .85, .002, .001, .0, -.004)):
+            u = kit.unit(np.array([1.0, 0, 0]) - q * q[0])
+            rows.append(m + (r + out) * (np.cos(a)[:, None] * u + np.sin(a)[:, None] * np.cross(q, u)))
+        f.grid(np.array(rows), rect, 'LowerArm' + tag, closed=True, caps=True)
 
 
 def shorten(f, at, reach, lining):

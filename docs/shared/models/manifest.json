@@ -5,7 +5,7 @@
   "optimization_pipeline": "gltf-transform (1024px WebP PBR BaseColor+Normal+MetallicRoughness + MeshoptSimplifier + EXT_meshopt_compression)",
   "summary": {
     "model_count": 49,
-    "total_glb_mb": 90.64,
+    "total_glb_mb": 90.66,
     "total_preview_webp_mb": 4.26,
     "all_models_include_full_pbr_color_textures": false
   },
@@ -343,8 +343,8 @@
       "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/npcs/npc_lamp_rounder_weinan.glb",
       "preview_path": "docs/shared/models/previews/npc_lamp_rounder_weinan.webp",
       "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/npc_lamp_rounder_weinan.webp",
-      "size_kb": 1640,
-      "triangles": 25885,
+      "size_kb": 1661,
+      "triangles": 26365,
       "target_height_m": 1.77,
       "art_style": "stylized-lowpoly",
       "joints": 28,
