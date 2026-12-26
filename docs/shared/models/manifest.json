@@ -5,7 +5,7 @@
   "optimization_pipeline": "gltf-transform (1024px WebP PBR BaseColor+Normal+MetallicRoughness + MeshoptSimplifier + EXT_meshopt_compression)",
   "summary": {
     "model_count": 50,
-    "total_glb_mb": 92.47,
+    "total_glb_mb": 92.53,
     "total_preview_webp_mb": 4.28,
     "all_models_include_full_pbr_color_textures": false
   },
@@ -386,8 +386,8 @@
       "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/npcs/npc_sabre_fighter_huolan.glb",
       "preview_path": "docs/shared/models/previews/npc_sabre_fighter_huolan.webp",
       "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/npc_sabre_fighter_huolan.webp",
-      "size_kb": 1793,
-      "triangles": 26716,
+      "size_kb": 1821,
+      "triangles": 27324,
       "target_height_m": 1.74,
       "art_style": "stylized-lowpoly",
       "joints": 30,

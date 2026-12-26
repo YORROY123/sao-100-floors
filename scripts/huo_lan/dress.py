@@ -103,8 +103,10 @@ def dress(f):
             k = ease(y + .022, y - .022, part['p'][:, 1])
             part['w'] = np.array(part['w'])
             part['w'][:, toe], part['w'][:, foot] = part['w'][:, foot] * k, part['w'][:, foot] * (1 - k)
+    wei.lined(f, first, '35241B')
     f.shell(('body', 'hand'), [lambda q: np.abs(q[:, 0]) - v['hand'] + .055], .0020, f.rect(190, 110, leather('5A3A28', lambda s: [
         ('2C1B12', .8 * np.exp(-((np.abs(s.q[:, 0]) - v['hand'] - .046) / .0016) ** 2))])), smooth=1, rim=.003)
+    wei.wrists(f, '2A2C36', .011)
     # a wide sash, a belt on it, and the end of the sash hanging over the left thigh
     first = len(f.parts)
     waistband(f, solid(vest, near), z + .012, RUST, .082, out=.009, rect=f.rect(200, 36, cloth(RUST, lambda s: .9 * ease(.25, .8, np.sin(s.v * 17 + 2.2 * np.sin(s.u * 19))))))
@@ -144,6 +146,12 @@ def bracer(f, side):
     band = lambda s: sum(np.exp(-((s.v - k) / .035) ** 4) for k in (.22, .50, .78))  # noqa: E731
     f.grid(np.array(rows), f.rect(150, 100, leather(HIDE, lambda s: [('2E1B12', .85 * band(s)), (GOLD, band(s) * ease(.035, .025, np.abs(s.u - .30))), ('B98A5E', .6 * np.exp(-((np.minimum(s.v, 1 - s.v) - .06) / .012) ** 2))])),
            np.repeat(w, 16, 0), closed=True)
+    inner = f.rect(40, 16, leather('3A2419'))                      # both open ends have an inside
+    axis = [r.mean(0) for r in rows]
+    for i, j in ((0, 3), (-1, 3)):
+        deep = axis[i] + (axis[j] - axis[i]) * .35
+        ends = [rows[i], deep + (rows[i] - axis[i]) * .84]
+        f.grid(np.array(ends if i else ends[::-1]), inner, np.repeat(w[[i, i]], 16, 0), closed=True)
 
 
 def panels(f, under, z):
