@@ -4,9 +4,9 @@
   "license": "CC BY-SA 4.0 (original non-commercial fan creation)",
   "optimization_pipeline": "gltf-transform (1024px WebP PBR BaseColor+Normal+MetallicRoughness + MeshoptSimplifier + EXT_meshopt_compression)",
   "summary": {
-    "model_count": 49,
-    "total_glb_mb": 90.64,
-    "total_preview_webp_mb": 4.26,
+    "model_count": 50,
+    "total_glb_mb": 92.47,
+    "total_preview_webp_mb": 4.28,
     "all_models_include_full_pbr_color_textures": false
   },
   "usage_from_floor_demo": {
@@ -14,7 +14,7 @@
     "loader_tip": "Use getSmartGltfLoader() from ../floor-001/glb-rig-loader.js (MeshoptDecoder pre-wired) so every .glb loads with full sRGB BaseColor, Normal, and MetallicRoughness PBR maps."
   },
   "categories": {
-    "npcs": 10,
+    "npcs": 11,
     "monsters": 15,
     "weapons": 8,
     "landmarks": 8,
@@ -375,6 +375,47 @@
       ],
       "license": "CC BY-SA 4.0",
       "notes": "原創角色，AI 協作，human_reviewed: false。臉、耳朵與身體改自 scripts/data 的 CC0 底模，衣服與手繪貼圖沿用第 24 層鎮民的製衣工具，其餘模型與全部動作由 scripts/lamp_rounder/build.py 以 Blender 5.1 生成。原地動作：Walk 對應 1.065 m/s，Run 對應 3.283 m/s。事件秒數：LightLamp 點燃 1.35；PoleThrust 命中 0.45、收招 0.66；PoleSweep 命中 0.56、收招 0.90。長桿與提燈各有骨頭 Staff、Lantern，含在模型內。臉有五個變形目標（Blink、Smile、Stern、Raise、Open），已配進每段動作；材質名以 Skin／Hair／Eyes 開頭，可直接套用 shared/anime/anime-material.js。"
+    },
+    {
+      "id": "npc_sabre_fighter_huolan",
+      "category": "npcs",
+      "name_zh": "刀客 霍嵐",
+      "name_en": "Huo Lan, Sabre Fighter",
+      "path": "docs/shared/models/npcs/npc_sabre_fighter_huolan.glb",
+      "relative_from_demo": "../../shared/models/npcs/npc_sabre_fighter_huolan.glb",
+      "pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/npcs/npc_sabre_fighter_huolan.glb",
+      "preview_path": "docs/shared/models/previews/npc_sabre_fighter_huolan.webp",
+      "preview_pages_url": "https://waterdolphinkiller.github.io/sao-100-floors/shared/models/previews/npc_sabre_fighter_huolan.webp",
+      "size_kb": 1793,
+      "triangles": 26716,
+      "target_height_m": 1.74,
+      "art_style": "stylized-lowpoly",
+      "joints": 30,
+      "animations": [
+        "CutDown",
+        "CutLevel",
+        "CutSlant",
+        "Idle",
+        "Run",
+        "SabreReady",
+        "SabreTriple",
+        "Walk"
+      ],
+      "pbr_maps": [],
+      "texture_format": "1024px WebP",
+      "compression": "none",
+      "colors_description": "象牙白金邊開衩長衫、墨綠立領披肩與長披風、磚紅腰帶與裡襯、深色緊身褲、棕色皮護腕與長靴、銀灰短髮、單刃彎刀",
+      "dominant_palette_hex": [
+        "#E6DAC0",
+        "#1F4F40",
+        "#8E3A2C",
+        "#6E4530"
+      ],
+      "floors_usable": [
+        "001-100"
+      ],
+      "license": "CC BY-SA 4.0",
+      "notes": "原創角色，AI 協作，human_reviewed: false。臉、耳朵與身體改自 scripts/data 的 CC0 底模，衣服與手繪貼圖沿用第 24 層鎮民的製衣工具，其餘模型與全部動作由 scripts/huo_lan/build.py 以 Blender 5.1 生成（共用 scripts/lamp_rounder）。原地動作：Walk 對應 1.065 m/s，Run 對應 3.333 m/s。事件秒數：CutLevel、CutSlant、CutDown 命中 0.20，全長 0.80，不位移；SabreTriple 命中 0.51、1.24、2.23，收招 2.62，模型內前進 1.11 m，播完要由遊戲接手位置。彎刀骨頭為 Staff，含在模型內；披風有三節骨頭。臉有五個變形目標（Blink、Smile、Stern、Raise、Open），已配進每段動作；材質名以 Skin／Hair／Eyes 開頭，可直接套用 shared/anime/anime-material.js。"
     },
     {
       "id": "monster_frenzied_boar",
